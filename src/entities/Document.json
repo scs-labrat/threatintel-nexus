@@ -1,0 +1,73 @@
+{
+  "name": "Document",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Document title or filename"
+    },
+    "file_url": {
+      "type": "string",
+      "description": "URL to the uploaded file"
+    },
+    "file_type": {
+      "type": "string",
+      "enum": [
+        "pdf",
+        "docx",
+        "txt",
+        "image"
+      ],
+      "description": "Type of uploaded file"
+    },
+    "original_language": {
+      "type": "string",
+      "enum": [
+        "persian",
+        "english",
+        "mixed"
+      ],
+      "default": "english",
+      "description": "Original language of the document"
+    },
+    "translated_text": {
+      "type": "string",
+      "description": "Translated text if Persian"
+    },
+    "extracted_text": {
+      "type": "string",
+      "description": "Raw extracted text from document"
+    },
+    "processing_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "processing",
+        "completed",
+        "failed"
+      ],
+      "default": "pending",
+      "description": "Current processing status"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Additional document metadata",
+      "properties": {
+        "page_count": {
+          "type": "number"
+        },
+        "file_size": {
+          "type": "number"
+        },
+        "upload_date": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  },
+  "required": [
+    "title",
+    "file_type"
+  ]
+}

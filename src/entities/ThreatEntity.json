@@ -1,0 +1,77 @@
+{
+  "name": "ThreatEntity",
+  "type": "object",
+  "properties": {
+    "entity_type": {
+      "type": "string",
+      "enum": [
+        "ip_address",
+        "domain",
+        "file_hash",
+        "email",
+        "threat_actor",
+        "malware",
+        "vulnerability",
+        "tool",
+        "technique"
+      ],
+      "description": "Type of cybersecurity entity"
+    },
+    "value": {
+      "type": "string",
+      "description": "The actual value or name of the entity"
+    },
+    "confidence_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Confidence score of the extraction (0-1)"
+    },
+    "source_document_id": {
+      "type": "string",
+      "description": "ID of the document this entity was extracted from"
+    },
+    "context": {
+      "type": "string",
+      "description": "Surrounding text context where entity was found"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Additional entity-specific metadata",
+      "properties": {
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "verified": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this entity has been manually verified"
+    }
+  },
+  "required": [
+    "entity_type",
+    "value"
+  ]
+}
