@@ -31,6 +31,17 @@
       "default": "english",
       "description": "Original language of the document"
     },
+    "summary": {
+      "type": "string",
+      "description": "AI-generated summary of the document"
+    },
+    "key_findings": {
+      "type": "array",
+      "description": "Key findings and highlights from the document",
+      "items": {
+        "type": "string"
+      }
+    },
     "translated_text": {
       "type": "string",
       "description": "Translated text if Persian"
@@ -61,6 +72,16 @@
       "type": "number",
       "default": 0,
       "description": "Number of entities extracted from this document"
+    },
+    "threat_level": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "description": "Overall threat level assessment"
     },
     "metadata": {
       "type": "object",

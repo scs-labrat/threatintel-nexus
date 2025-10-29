@@ -37,6 +37,11 @@ const navigationItems = [
     icon: Upload,
   },
   {
+    title: "Documents",
+    url: createPageUrl("Documents"),
+    icon: FileText,
+  },
+  {
     title: "Intelligence Graph",
     url: createPageUrl("Graph"),
     icon: Network,

@@ -93,7 +93,7 @@ export default function UploadPage() {
     try {
       // Upload file
       const { file_url } = await base44.integrations.Core.UploadFile({ file: selectedFile });
-      setProgress(30);
+      setProgress(20);
       setStatus({ stage: 'uploaded', message: 'Document uploaded successfully' });
 
       const fileType = getFileType(selectedFile);
@@ -108,7 +108,7 @@ export default function UploadPage() {
         
         // Convert CSV to text for entity extraction
         extractedText = JSON.stringify(csvData, null, 2);
-        setProgress(50);
+        setProgress(30);
       } else {
         // Extract text (OCR for images/PDFs)
         setStatus({ stage: 'extracting', message: 'Extracting text from document...' });
@@ -123,7 +123,7 @@ export default function UploadPage() {
           extractedText = await fetch(file_url).then(r => r.text());
         }
         
-        setProgress(50);
+        setProgress(30);
       }
 
       // Translate if Persian
@@ -134,8 +134,37 @@ export default function UploadPage() {
           prompt: `Translate the following Persian text to English. Maintain all technical terms and proper nouns accurately:\n\n${extractedText || 'See attached document'}`,
           file_urls: extractedText ? undefined : [file_url]
         });
-        setProgress(70);
+        setProgress(40);
       }
+
+      // Generate summary and key findings
+      setStatus({ stage: 'summarizing', message: 'Generating document summary...' });
+      const textToSummarize = translatedText || extractedText;
+      
+      const summaryResult = await base44.integrations.Core.InvokeLLM({
+        prompt: `Analyze this cybersecurity threat intelligence document and provide:
+1. A comprehensive summary (2-3 paragraphs)
+2. Key findings (bullet points of the most important information)
+3. Overall threat level assessment (low, medium, high, or critical)
+
+Document content:
+${textToSummarize.substring(0, 5000)}
+
+Provide your analysis in JSON format:`,
+        response_json_schema: {
+          type: "object",
+          properties: {
+            summary: { type: "string" },
+            key_findings: {
+              type: "array",
+              items: { type: "string" }
+            },
+            threat_level: { type: "string" }
+          }
+        }
+      });
+
+      setProgress(50);
 
       // Create document record
       setStatus({ stage: 'saving', message: 'Saving document...' });
@@ -144,6 +173,9 @@ export default function UploadPage() {
         file_url,
         file_type: fileType,
         original_language: language,
+        summary: summaryResult.summary,
+        key_findings: summaryResult.key_findings || [],
+        threat_level: summaryResult.threat_level,
         extracted_text: extractedText,
         translated_text: translatedText,
         csv_data: csvData,
@@ -157,11 +189,10 @@ export default function UploadPage() {
       };
 
       const document = await createDocumentMutation.mutateAsync(docData);
-      setProgress(85);
+      setProgress(60);
 
       // Extract entities
       setStatus({ stage: 'extracting_entities', message: 'Extracting threat entities...' });
-      const textToAnalyze = translatedText || extractedText || 'See attached document';
       
       const entitiesResult = await base44.integrations.Core.InvokeLLM({
         prompt: `Analyze the following cybersecurity document/data and extract all threat-related entities. For each entity, identify:
@@ -172,7 +203,7 @@ export default function UploadPage() {
         - Severity if applicable (low, medium, high, critical)
 
         ${fileType === 'csv' ? 'This is structured CSV data. Extract entities from all rows:' : 'Text to analyze:'}
-        ${textToAnalyze}
+        ${textToSummarize}
 
         Return a JSON array of entities. Be thorough and extract all IOCs, threat actors, malware names, vulnerabilities, and tools mentioned.`,
         response_json_schema: {
@@ -194,6 +225,8 @@ export default function UploadPage() {
           }
         }
       });
+
+      setProgress(75);
 
       // Save extracted entities
       const savedEntities = [];
@@ -221,7 +254,7 @@ export default function UploadPage() {
         });
       }
 
-      setProgress(95);
+      setProgress(85);
 
       // Extract relationships between entities
       if (savedEntities.length > 1) {
@@ -231,7 +264,7 @@ export default function UploadPage() {
           prompt: `Based on the following cybersecurity context and extracted entities, identify relationships between them.
 
 Context:
-${textToAnalyze.substring(0, 3000)}
+${textToSummarize.substring(0, 3000)}
 
 Entities found:
 ${savedEntities.map(e => `- ${e.entity_type}: ${e.value}`).join('\n')}
@@ -400,14 +433,18 @@ Return relationships found:`,
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">4</span>
-                  <span><strong>Entity Extraction:</strong> AI will identify threat entities (IPs, malware, threat actors, etc.)</span>
+                  <span><strong>AI Summary:</strong> Comprehensive summary and key findings will be generated</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">5</span>
-                  <span><strong>Relationship Mapping:</strong> Connections between entities will be automatically identified</span>
+                  <span><strong>Entity Extraction:</strong> AI will identify threat entities (IPs, malware, threat actors, etc.)</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">6</span>
+                  <span><strong>Relationship Mapping:</strong> Connections between entities will be automatically identified</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">7</span>
                   <span><strong>Graph Building:</strong> Visual network of all entities and their relationships</span>
                 </li>
               </ol>

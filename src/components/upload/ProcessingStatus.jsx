@@ -2,15 +2,17 @@ import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { CheckCircle, Loader2, XCircle, Upload, Languages, Zap, Database } from "lucide-react";
+import { CheckCircle, Loader2, XCircle, Upload, Languages, Zap, Database, FileText } from "lucide-react";
 
 const stageIcons = {
   uploading: Upload,
   uploaded: CheckCircle,
   extracting: Zap,
   translating: Languages,
+  summarizing: FileText,
   saving: Database,
   extracting_entities: Database,
+  extracting_relationships: Database,
   completed: CheckCircle,
   failed: XCircle,
 };
