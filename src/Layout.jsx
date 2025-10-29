@@ -8,7 +8,8 @@ import {
   Database, 
   FileText,
   Shield,
-  Activity
+  Activity,
+  Brain
 } from "lucide-react";
 import {
   Sidebar,
@@ -41,14 +42,9 @@ const navigationItems = [
     icon: Network,
   },
   {
-    title: "Entities Library",
-    url: createPageUrl("Entities"),
-    icon: Database,
-  },
-  {
-    title: "Reports",
-    url: createPageUrl("Reports"),
-    icon: FileText,
+    title: "Correlation Analysis",
+    url: createPageUrl("Analysis"),
+    icon: Brain,
   },
 ];
 

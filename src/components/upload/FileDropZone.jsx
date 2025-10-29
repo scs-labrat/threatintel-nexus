@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { Card } from "@/components/ui/card";
-import { Upload, FileText, Image as ImageIcon } from "lucide-react";
+import { Upload, FileText, Image as ImageIcon, Table } from "lucide-react";
 
 export default function FileDropZone({ onFileSelect }) {
   const [dragActive, setDragActive] = useState(false);
@@ -60,7 +60,7 @@ export default function FileDropZone({ onFileSelect }) {
             or click to browse from your computer
           </p>
 
-          <div className="flex justify-center gap-6 mb-6">
+          <div className="flex justify-center gap-6 mb-6 flex-wrap">
             <div className="flex items-center gap-2 text-sm text-slate-500">
               <FileText className="w-4 h-4" />
               <span>PDF, DOCX, TXT</span>
@@ -68,6 +68,10 @@ export default function FileDropZone({ onFileSelect }) {
             <div className="flex items-center gap-2 text-sm text-slate-500">
               <ImageIcon className="w-4 h-4" />
               <span>JPG, PNG, TIFF</span>
+            </div>
+            <div className="flex items-center gap-2 text-sm text-slate-500">
+              <Table className="w-4 h-4" />
+              <span>CSV</span>
             </div>
           </div>
 
@@ -78,7 +82,7 @@ export default function FileDropZone({ onFileSelect }) {
         <input
           type="file"
           className="hidden"
-          accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.tiff"
+          accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.tiff,.csv"
           onChange={handleChange}
         />
       </label>

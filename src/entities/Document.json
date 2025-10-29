@@ -16,7 +16,8 @@
         "pdf",
         "docx",
         "txt",
-        "image"
+        "image",
+        "csv"
       ],
       "description": "Type of uploaded file"
     },
@@ -38,6 +39,13 @@
       "type": "string",
       "description": "Raw extracted text from document"
     },
+    "csv_data": {
+      "type": "array",
+      "description": "Parsed CSV data as array of objects",
+      "items": {
+        "type": "object"
+      }
+    },
     "processing_status": {
       "type": "string",
       "enum": [
@@ -48,6 +56,11 @@
       ],
       "default": "pending",
       "description": "Current processing status"
+    },
+    "entities_extracted_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of entities extracted from this document"
     },
     "metadata": {
       "type": "object",
@@ -62,6 +75,9 @@
         "upload_date": {
           "type": "string",
           "format": "date-time"
+        },
+        "row_count": {
+          "type": "number"
         }
       }
     }

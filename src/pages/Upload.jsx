@@ -12,14 +12,14 @@ import {
   XCircle,
   ArrowLeft,
   Languages,
-  Zap
+  Zap,
+  Table
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Progress } from "@/components/ui/progress";
 
 import FileDropZone from "../components/upload/FileDropZone";
 import FilePreview from "../components/upload/FilePreview";
@@ -59,7 +59,27 @@ export default function UploadPage() {
     if (file.type === 'application/pdf') return 'pdf';
     if (file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
     if (file.type.startsWith('image/')) return 'image';
+    if (file.type === 'text/csv' || file.name.endsWith('.csv')) return 'csv';
     return 'txt';
+  };
+
+  const parseCSV = (text) => {
+    const lines = text.trim().split('\n');
+    if (lines.length === 0) return [];
+    
+    const headers = lines[0].split(',').map(h => h.trim());
+    const data = [];
+    
+    for (let i = 1; i < lines.length; i++) {
+      const values = lines[i].split(',').map(v => v.trim());
+      const row = {};
+      headers.forEach((header, index) => {
+        row[header] = values[index] || '';
+      });
+      data.push(row);
+    }
+    
+    return data;
   };
 
   const processDocument = async () => {
@@ -76,20 +96,35 @@ export default function UploadPage() {
       setProgress(30);
       setStatus({ stage: 'uploaded', message: 'Document uploaded successfully' });
 
-      // Extract text (OCR for images/PDFs)
-      setStatus({ stage: 'extracting', message: 'Extracting text from document...' });
       const fileType = getFileType(selectedFile);
       let extractedText = '';
+      let csvData = null;
 
-      if (fileType === 'image' || fileType === 'pdf') {
-        const extractResult = await base44.integrations.Core.InvokeLLM({
-          prompt: 'Extract all text from this document. Return only the extracted text without any additional commentary.',
-          file_urls: [file_url]
-        });
-        extractedText = extractResult;
+      // Handle CSV files
+      if (fileType === 'csv') {
+        setStatus({ stage: 'extracting', message: 'Parsing CSV data...' });
+        const csvText = await fetch(file_url).then(r => r.text());
+        csvData = parseCSV(csvText);
+        
+        // Convert CSV to text for entity extraction
+        extractedText = JSON.stringify(csvData, null, 2);
+        setProgress(50);
+      } else {
+        // Extract text (OCR for images/PDFs)
+        setStatus({ stage: 'extracting', message: 'Extracting text from document...' });
+        
+        if (fileType === 'image' || fileType === 'pdf') {
+          const extractResult = await base44.integrations.Core.InvokeLLM({
+            prompt: 'Extract all text from this document. Return only the extracted text without any additional commentary.',
+            file_urls: [file_url]
+          });
+          extractedText = extractResult;
+        } else {
+          extractedText = await fetch(file_url).then(r => r.text());
+        }
+        
+        setProgress(50);
       }
-
-      setProgress(50);
 
       // Translate if Persian
       let translatedText = null;
@@ -111,10 +146,13 @@ export default function UploadPage() {
         original_language: language,
         extracted_text: extractedText,
         translated_text: translatedText,
+        csv_data: csvData,
         processing_status: 'completed',
+        entities_extracted_count: 0,
         metadata: {
           file_size: selectedFile.size,
           upload_date: new Date().toISOString(),
+          row_count: csvData ? csvData.length : null
         }
       };
 
@@ -126,17 +164,17 @@ export default function UploadPage() {
       const textToAnalyze = translatedText || extractedText || 'See attached document';
       
       const entitiesResult = await base44.integrations.Core.InvokeLLM({
-        prompt: `Analyze the following cybersecurity document and extract all threat-related entities. For each entity, identify:
+        prompt: `Analyze the following cybersecurity document/data and extract all threat-related entities. For each entity, identify:
         - Type (ip_address, domain, file_hash, email, threat_actor, malware, vulnerability, tool, technique)
         - The actual value/name
         - Confidence score (0-1)
         - A brief context where it appears
         - Severity if applicable (low, medium, high, critical)
 
-        Text to analyze:
+        ${fileType === 'csv' ? 'This is structured CSV data. Extract entities from all rows:' : 'Text to analyze:'}
         ${textToAnalyze}
 
-        Return a JSON array of entities.`,
+        Return a JSON array of entities. Be thorough and extract all IOCs, threat actors, malware names, vulnerabilities, and tools mentioned.`,
         response_json_schema: {
           type: "object",
           properties: {
@@ -154,11 +192,11 @@ export default function UploadPage() {
               }
             }
           }
-        },
-        file_urls: textToAnalyze === 'See attached document' ? [file_url] : undefined
+        }
       });
 
       // Save extracted entities
+      const savedEntities = [];
       if (entitiesResult.entities && entitiesResult.entities.length > 0) {
         const entityPromises = entitiesResult.entities.map(entity =>
           base44.entities.ThreatEntity.create({
@@ -174,17 +212,93 @@ export default function UploadPage() {
             }
           })
         );
-        await Promise.all(entityPromises);
+        const results = await Promise.all(entityPromises);
+        savedEntities.push(...results);
+
+        // Update document with entity count
+        await base44.entities.Document.update(document.id, {
+          entities_extracted_count: savedEntities.length
+        });
+      }
+
+      setProgress(95);
+
+      // Extract relationships between entities
+      if (savedEntities.length > 1) {
+        setStatus({ stage: 'extracting_relationships', message: 'Identifying relationships between entities...' });
+        
+        const relationshipsResult = await base44.integrations.Core.InvokeLLM({
+          prompt: `Based on the following cybersecurity context and extracted entities, identify relationships between them.
+
+Context:
+${textToAnalyze.substring(0, 3000)}
+
+Entities found:
+${savedEntities.map(e => `- ${e.entity_type}: ${e.value}`).join('\n')}
+
+Identify relationships like:
+- Threat actor USES malware
+- Malware COMMUNICATES_WITH domain/IP
+- Tool EXPLOITS vulnerability
+- Malware DROPS file_hash
+- Domain/IP ATTRIBUTED_TO threat_actor
+
+Return relationships found:`,
+          response_json_schema: {
+            type: "object",
+            properties: {
+              relationships: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    source_value: { type: "string" },
+                    target_value: { type: "string" },
+                    relationship_type: { type: "string" },
+                    evidence: { type: "string" },
+                    confidence_score: { type: "number" }
+                  }
+                }
+              }
+            }
+          }
+        });
+
+        if (relationshipsResult.relationships && relationshipsResult.relationships.length > 0) {
+          const relationshipPromises = relationshipsResult.relationships.map(rel => {
+            const sourceEntity = savedEntities.find(e => e.value === rel.source_value);
+            const targetEntity = savedEntities.find(e => e.value === rel.target_value);
+            
+            if (sourceEntity && targetEntity) {
+              return base44.entities.Relationship.create({
+                source_entity_id: sourceEntity.id,
+                target_entity_id: targetEntity.id,
+                relationship_type: rel.relationship_type.toLowerCase().replace(/ /g, '_'),
+                confidence_score: rel.confidence_score,
+                source_document_id: document.id,
+                evidence: rel.evidence,
+                metadata: {
+                  first_observed: new Date().toISOString(),
+                  frequency: 1
+                }
+              });
+            }
+            return null;
+          });
+          
+          await Promise.all(relationshipPromises.filter(p => p !== null));
+        }
       }
 
       setProgress(100);
-      setStatus({ stage: 'completed', message: `Successfully processed! Extracted ${entitiesResult.entities?.length || 0} entities.` });
+      setStatus({ stage: 'completed', message: `Successfully processed! Extracted ${savedEntities.length} entities.` });
 
       setTimeout(() => {
         navigate(createPageUrl("Dashboard"));
       }, 2000);
 
     } catch (err) {
+      console.error('Processing error:', err);
       setError(err.message || 'Failed to process document');
       setStatus({ stage: 'failed', message: 'Processing failed' });
       setProcessing(false);
@@ -278,7 +392,7 @@ export default function UploadPage() {
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">2</span>
-                  <span><strong>Text Extraction:</strong> OCR will extract text from PDFs and images</span>
+                  <span><strong>Text Extraction:</strong> OCR will extract text from PDFs and images, CSV will be parsed</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">3</span>
@@ -291,6 +405,10 @@ export default function UploadPage() {
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">5</span>
                   <span><strong>Relationship Mapping:</strong> Connections between entities will be automatically identified</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">6</span>
+                  <span><strong>Graph Building:</strong> Visual network of all entities and their relationships</span>
                 </li>
               </ol>
             </CardContent>
