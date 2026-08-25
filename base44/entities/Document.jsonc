@@ -1,0 +1,110 @@
+{
+  "name": "Document",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Document title or filename"
+    },
+    "file_url": {
+      "type": "string",
+      "description": "URL to the uploaded file"
+    },
+    "file_type": {
+      "type": "string",
+      "enum": [
+        "pdf",
+        "docx",
+        "txt",
+        "image",
+        "csv"
+      ],
+      "description": "Type of uploaded file"
+    },
+    "original_language": {
+      "type": "string",
+      "enum": [
+        "persian",
+        "english",
+        "mixed"
+      ],
+      "default": "english",
+      "description": "Original language of the document"
+    },
+    "summary": {
+      "type": "string",
+      "description": "AI-generated summary of the document"
+    },
+    "key_findings": {
+      "type": "array",
+      "description": "Key findings and highlights from the document",
+      "items": {
+        "type": "string"
+      }
+    },
+    "translated_text": {
+      "type": "string",
+      "description": "Translated text if Persian"
+    },
+    "extracted_text": {
+      "type": "string",
+      "description": "Raw extracted text from document"
+    },
+    "csv_data": {
+      "type": "array",
+      "description": "Parsed CSV data as array of objects",
+      "items": {
+        "type": "object"
+      }
+    },
+    "processing_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "processing",
+        "completed",
+        "failed"
+      ],
+      "default": "pending",
+      "description": "Current processing status"
+    },
+    "entities_extracted_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of entities extracted from this document"
+    },
+    "threat_level": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "description": "Overall threat level assessment"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Additional document metadata",
+      "properties": {
+        "page_count": {
+          "type": "number"
+        },
+        "file_size": {
+          "type": "number"
+        },
+        "upload_date": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "row_count": {
+          "type": "number"
+        }
+      }
+    }
+  },
+  "required": [
+    "title",
+    "file_type"
+  ]
+}
