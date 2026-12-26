@@ -1,5 +1,10 @@
 import { base44 } from "@/api/base44Client";
 import { withRateLimitRetry } from "@/lib/rateLimit";
+import {
+  calibrateConfidence,
+  normalizeEntity,
+  normalizeRelationshipType
+} from "@/lib/entityTaxonomy";
 
 const SUMMARY_SCHEMA = {
   type: "object",
@@ -144,7 +149,7 @@ Do all three of the following in one pass:
 1. Write a summary of what this file contains and any security-relevant behaviour (2-4 sentences).
 2. List the key findings as short bullet points. If nothing security-relevant exists, say so.
 3. Rate the overall threat level: low, medium, high or critical.
-4. Extract every threat entity present: IP addresses, domains, file hashes, email addresses, threat actor names, malware names, vulnerabilities (CVE), tools and techniques. For each give its type, value, a confidence score from 0 to 1, a short context snippet, and a severity where relevant. If there are none, return an empty list.
+4. Extract every threat entity present. Use exactly one of these types for each: ip_address, domain, url, file_hash, file_path, email, credential, threat_actor, malware, vulnerability, tool, technique, data_category. For each give its type, value, a confidence score from 0 to 1, a short context snippet, and a severity of low, medium, high or critical where relevant. Do not invent a type outside that list. If there are none, return an empty list.
 
 File content:
 ${text.slice(0, 6000)}
@@ -161,25 +166,81 @@ Respond in JSON.`,
   };
 }
 
-export async function saveEntities(entities, documentId) {
+function chunk(items, size) {
+  const chunks = [];
+  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+  return chunks;
+}
+
+export async function saveEntities(entities, documentId, sourceTitle) {
   if (!entities || entities.length === 0) return [];
 
-  return await withRateLimitRetry(() =>
-    base44.entities.ThreatEntity.bulkCreate(
-      entities.map((entity) => ({
-        entity_type: entity.entity_type,
-        value: entity.value,
-        confidence_score: entity.confidence_score,
-        source_document_id: documentId,
-        context: entity.context,
-        metadata: {
-          severity: entity.severity,
-          first_seen: new Date().toISOString(),
-          tags: []
-        }
-      }))
+  const prepared = [];
+  const seen = new Set();
+
+  entities.forEach((raw) => {
+    const entity = normalizeEntity(raw, documentId, sourceTitle);
+    if (!entity) return;
+
+    const key = `${entity.entity_type}|${entity.normalized_value}`;
+    if (seen.has(key)) return;
+
+    seen.add(key);
+    prepared.push(entity);
+  });
+
+  if (prepared.length === 0) return [];
+
+  const existingPage = await withRateLimitRetry(() =>
+    base44.entities.ThreatEntity.filter(
+      { normalized_value: { $in: prepared.map((e) => e.normalized_value) } },
+      { limit: 500 }
     )
   );
+  const existing = existingPage?.items || [];
+  const byKey = new Map(existing.map((e) => [`${e.entity_type}|${e.normalized_value}`, e]));
+
+  const creates = [];
+  const updates = [];
+  const saved = [];
+
+  prepared.forEach((entity) => {
+    const match = byKey.get(`${entity.entity_type}|${entity.normalized_value}`);
+
+    if (!match) {
+      creates.push(entity);
+      return;
+    }
+
+    const occurrence = (match.occurrence_count || 1) + 1;
+    const documentIds = Array.from(
+      new Set([...(match.source_document_ids || []), match.source_document_id, documentId].filter(Boolean))
+    );
+
+    const update = {
+      id: match.id,
+      occurrence_count: occurrence,
+      last_seen: entity.first_seen,
+      source_document_ids: documentIds,
+      confidence_score: calibrateConfidence(match.entity_type, occurrence, match.verified),
+      severity: match.severity || entity.severity,
+      context: match.context || entity.context
+    };
+
+    updates.push(update);
+    saved.push({ ...match, ...update });
+  });
+
+  if (creates.length > 0) {
+    const created = await withRateLimitRetry(() => base44.entities.ThreatEntity.bulkCreate(creates));
+    saved.push(...created);
+  }
+
+  for (const batch of chunk(updates, 500)) {
+    await withRateLimitRetry(() => base44.entities.ThreatEntity.bulkUpdate(batch));
+  }
+
+  return saved;
 }
 
 export async function saveRelationships(relationships, savedEntities, documentId) {
@@ -187,14 +248,16 @@ export async function saveRelationships(relationships, savedEntities, documentId
 
   const payload = relationships
     .map((rel) => {
-      const source = savedEntities.find((e) => e.value === rel.source_value);
-      const target = savedEntities.find((e) => e.value === rel.target_value);
-      if (!source || !target) return null;
+      const sourceKey = String(rel.source_value || "").trim().toLowerCase();
+      const targetKey = String(rel.target_value || "").trim().toLowerCase();
+      const source = savedEntities.find((e) => String(e.value || "").trim().toLowerCase() === sourceKey);
+      const target = savedEntities.find((e) => String(e.value || "").trim().toLowerCase() === targetKey);
+      if (!source || !target || source.id === target.id) return null;
 
       return {
         source_entity_id: source.id,
         target_entity_id: target.id,
-        relationship_type: (rel.relationship_type || "related_to").toLowerCase().replace(/ /g, "_"),
+        relationship_type: normalizeRelationshipType(rel.relationship_type),
         confidence_score: rel.confidence_score,
         source_document_id: documentId,
         evidence: rel.evidence,

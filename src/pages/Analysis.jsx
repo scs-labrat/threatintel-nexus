@@ -25,20 +25,32 @@ export default function AnalysisPage() {
   const [analyzing, setAnalyzing] = useState(false);
 
   const { data: entities, isLoading: entitiesLoading } = useQuery({
-    queryKey: ['entities'],
-    queryFn: () => base44.entities.ThreatEntity.list(),
+    queryKey: ['analysis-entities'],
+    queryFn: async () => {
+      const page = await base44.entities.ThreatEntity.filter(
+        {},
+        { sort: '-occurrence_count', limit: 300 }
+      );
+      return page.items || [];
+    },
     initialData: [],
   });
 
   const { data: relationships, isLoading: relsLoading } = useQuery({
-    queryKey: ['relationships'],
-    queryFn: () => base44.entities.Relationship.list(),
+    queryKey: ['analysis-relationships'],
+    queryFn: async () => {
+      const page = await base44.entities.Relationship.list('-created_date', { limit: 500 });
+      return page.items || [];
+    },
     initialData: [],
   });
 
   const { data: documents } = useQuery({
-    queryKey: ['documents'],
-    queryFn: () => base44.entities.Document.list(),
+    queryKey: ['analysis-documents'],
+    queryFn: async () => {
+      const page = await base44.entities.Document.list('-created_date', { limit: 200 });
+      return page.items || [];
+    },
     initialData: [],
   });
 
@@ -107,7 +119,7 @@ export default function AnalysisPage() {
           prompt: `Analyze the following cybersecurity threat entities and their relationships to identify potential threat campaigns or coordinated attacks.
 
 Entities (${entities.length} total):
-${entities.slice(0, 50).map(e => `- ${e.entity_type}: ${e.value} (severity: ${e.metadata?.severity || 'unknown'})`).join('\n')}
+${entities.slice(0, 50).map(e => `- ${e.entity_type}: ${e.value} (severity: ${e.severity || 'unknown'}, sightings: ${e.occurrence_count || 1})`).join('\n')}
 
 Relationships (${relationships.length} total):
 ${relationships.slice(0, 30).map(r => {

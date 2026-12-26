@@ -28,6 +28,7 @@ import ZipReview from "../components/upload/ZipReview";
 import { readZipArchive } from "@/lib/zipReader";
 import { analyzeContent, saveEntities, extractRelationships, saveRelationships } from "@/lib/intelPipeline";
 import { withRateLimitRetry } from "@/lib/rateLimit";
+import { extractEventDate } from "@/lib/eventDate";
 
 export default function UploadPage() {
   const navigate = useNavigate();
@@ -176,6 +177,14 @@ export default function UploadPage() {
     setStatus({ stage: 'uploading', message: 'Uploading document...' });
 
     try {
+      const duplicate = await base44.entities.Document.filter({ title: selectedFile.name }, { limit: 1 });
+      if ((duplicate?.items || []).length > 0) {
+        setProcessing(false);
+        setStatus(null);
+        setError('That document has already been imported. Delete it first if you want to re-process it.');
+        return;
+      }
+
       // Upload file
       const { file_url } = await base44.integrations.Core.UploadFile({ file: selectedFile });
       setProgress(20);
@@ -261,6 +270,7 @@ Provide your analysis in JSON format:`,
         summary: summaryResult.summary,
         key_findings: summaryResult.key_findings || [],
         threat_level: summaryResult.threat_level,
+        event_date: extractEventDate(selectedFile.name, extractedText),
         extracted_text: extractedText,
         translated_text: translatedText,
         csv_data: csvData,
@@ -313,27 +323,14 @@ Provide your analysis in JSON format:`,
 
       setProgress(75);
 
-      // Save extracted entities
-      const savedEntities = [];
-      if (entitiesResult.entities && entitiesResult.entities.length > 0) {
-        const entityPromises = entitiesResult.entities.map(entity =>
-          base44.entities.ThreatEntity.create({
-            entity_type: entity.entity_type,
-            value: entity.value,
-            confidence_score: entity.confidence_score,
-            source_document_id: document.id,
-            context: entity.context,
-            metadata: {
-              severity: entity.severity,
-              first_seen: new Date().toISOString(),
-              tags: []
-            }
-          })
-        );
-        const results = await Promise.all(entityPromises);
-        savedEntities.push(...results);
+      // Save extracted entities (merged with anything already known)
+      const savedEntities = await saveEntities(
+        entitiesResult.entities || [],
+        document.id,
+        selectedFile.name
+      );
 
-        // Update document with entity count
+      if (savedEntities.length > 0) {
         await base44.entities.Document.update(document.id, {
           entities_extracted_count: savedEntities.length
         });
@@ -383,28 +380,7 @@ Return relationships found:`,
         });
 
         if (relationshipsResult.relationships && relationshipsResult.relationships.length > 0) {
-          const relationshipPromises = relationshipsResult.relationships.map(rel => {
-            const sourceEntity = savedEntities.find(e => e.value === rel.source_value);
-            const targetEntity = savedEntities.find(e => e.value === rel.target_value);
-            
-            if (sourceEntity && targetEntity) {
-              return base44.entities.Relationship.create({
-                source_entity_id: sourceEntity.id,
-                target_entity_id: targetEntity.id,
-                relationship_type: rel.relationship_type.toLowerCase().replace(/ /g, '_'),
-                confidence_score: rel.confidence_score,
-                source_document_id: document.id,
-                evidence: rel.evidence,
-                metadata: {
-                  first_observed: new Date().toISOString(),
-                  frequency: 1
-                }
-              });
-            }
-            return null;
-          });
-          
-          await Promise.all(relationshipPromises.filter(p => p !== null));
+          await saveRelationships(relationshipsResult.relationships, savedEntities, document.id);
         }
       }
 
@@ -421,6 +397,23 @@ Return relationships found:`,
       setStatus({ stage: 'failed', message: 'Processing failed' });
       setProcessing(false);
     }
+  };
+
+  const fetchExistingTitles = async () => {
+    const titles = new Set();
+    let cursor = null;
+
+    for (let i = 0; i < 10; i++) {
+      const page = await base44.entities.Document.list(
+        'title',
+        cursor ? { limit: 500, cursor } : { limit: 500 }
+      );
+      (page.items || []).forEach((doc) => titles.add(doc.title));
+      if (!page.has_more) break;
+      cursor = page.next_cursor;
+    }
+
+    return titles;
   };
 
   const processArchive = async () => {
@@ -456,6 +449,8 @@ Return relationships found:`,
       const documentIds = [];
       const allEntities = [];
       const summaries = [];
+      const existingTitles = await fetchExistingTitles();
+      let skipped = 0;
 
       for (let i = 0; i < chosen.length; i++) {
         const entry = chosen[i];
@@ -466,13 +461,22 @@ Return relationships found:`,
         });
         setProgress(Math.round((i / chosen.length) * 90));
 
+        const documentTitle = `${archiveName}/${entry.path}`;
+
+        if (existingTitles.has(documentTitle)) {
+          completedPaths.add(entry.path);
+          skipped += 1;
+          continue;
+        }
+
         const analysis = await analyzeContent(entry.text, entry.path);
 
         const document = await withRateLimitRetry(() =>
           base44.entities.Document.create({
-            title: `${archiveName}/${entry.path}`,
+            title: documentTitle,
             file_type: 'txt',
             original_language: 'english',
+            event_date: extractEventDate(entry.path, entry.text),
             summary: analysis.summary,
             key_findings: analysis.keyFindings,
             threat_level: analysis.threatLevel,
@@ -482,12 +486,13 @@ Return relationships found:`,
             metadata: {
               file_size: entry.size,
               upload_date: new Date().toISOString(),
-              row_count: null
+              row_count: null,
+              archive: archiveName
             }
           })
         );
 
-        const saved = await saveEntities(analysis.entities, document.id);
+        const saved = await saveEntities(analysis.entities, document.id, entry.path);
 
         documentIds.push(document.id);
         allEntities.push(...saved);
@@ -504,15 +509,17 @@ Return relationships found:`,
         setProgress(Math.round(((i + 1) / chosen.length) * 90));
       }
 
-      if (allEntities.length > 1) {
+      const uniqueEntities = [...new Map(allEntities.map((entity) => [entity.id, entity])).values()];
+
+      if (uniqueEntities.length > 1) {
         setStatus({ stage: 'extracting_relationships', message: 'Linking entities across files...' });
 
         const relationships = await extractRelationships(
           summaries.join('\n').slice(0, 4000),
-          allEntities
+          uniqueEntities
         );
 
-        await saveRelationships(relationships, allEntities, documentIds[0]);
+        await saveRelationships(relationships, uniqueEntities, documentIds[0]);
       }
 
       const remainingCount = zipArchive.files.filter((file) => !completedPaths.has(file.path)).length;
@@ -549,7 +556,7 @@ Return relationships found:`,
         setProcessing(false);
         setStatus({ stage: 'completed', message: 'Run finished' });
         setRunSummary(
-          `This run analysed ${chosen.length} ${chosen.length === 1 ? 'file' : 'files'} and extracted ${allEntities.length} entities. ${remainingCount} of ${zipArchive.files.length} files still to go.`
+          `This run analysed ${chosen.length - skipped} ${chosen.length - skipped === 1 ? 'file' : 'files'}${skipped > 0 ? ` (${skipped} already imported and skipped)` : ''} and linked ${allEntities.length} entities. ${remainingCount} of ${zipArchive.files.length} files still to go.`
         );
       }
     } catch (err) {

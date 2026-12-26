@@ -3,27 +3,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Database, AlertTriangle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { typeMeta } from "@/lib/entityTaxonomy";
 
-const entityTypeColors = {
-  ip_address: "bg-blue-100 text-blue-800",
-  domain: "bg-purple-100 text-purple-800",
-  malware: "bg-red-100 text-red-800",
-  threat_actor: "bg-orange-100 text-orange-800",
-  vulnerability: "bg-yellow-100 text-yellow-800",
-  tool: "bg-green-100 text-green-800",
-};
-
-export default function TopEntities({ entities, isLoading }) {
-  const entityTypeCounts = entities.reduce((acc, entity) => {
-    acc[entity.entity_type] = (acc[entity.entity_type] || 0) + 1;
-    return acc;
-  }, {});
-
-  const topTypes = Object.entries(entityTypeCounts)
-    .sort(([,a], [,b]) => b - a)
+export default function TopEntities({ distribution = [], critical = [], isLoading }) {
+  const rows = [...distribution]
+    .sort((a, b) => (b.count || 0) - (a.count || 0))
     .slice(0, 6);
-
-  const criticalEntities = entities.filter(e => e.metadata?.severity === 'critical').slice(0, 5);
 
   return (
     <div className="space-y-6">
@@ -44,19 +29,22 @@ export default function TopEntities({ entities, isLoading }) {
                 </div>
               ))}
             </div>
-          ) : topTypes.length === 0 ? (
+          ) : rows.length === 0 ? (
             <p className="text-sm text-slate-500 text-center py-4">No entities extracted yet</p>
           ) : (
             <div className="space-y-3">
-              {topTypes.map(([type, count]) => (
-                <div key={type} className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className={`w-2 h-2 rounded-full ${entityTypeColors[type]?.replace('bg-', 'bg-').replace('text-', '').split(' ')[0]}`} />
-                    <span className="text-sm text-slate-700 capitalize">{type.replace(/_/g, ' ')}</span>
+              {rows.map((row) => {
+                const meta = typeMeta(row.entity_type);
+                return (
+                  <div key={row.entity_type} className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className={`w-2 h-2 rounded-full ${meta.dot}`} />
+                      <span className="text-sm text-slate-700">{meta.label}</span>
+                    </div>
+                    <span className="font-semibold text-slate-900">{row.count}</span>
                   </div>
-                  <span className="font-semibold text-slate-900">{count}</span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardContent>
@@ -76,23 +64,26 @@ export default function TopEntities({ entities, isLoading }) {
                 <Skeleton key={i} className="h-12 w-full" />
               ))}
             </div>
-          ) : criticalEntities.length === 0 ? (
+          ) : critical.length === 0 ? (
             <p className="text-sm text-slate-500 text-center py-4">No critical threats identified</p>
           ) : (
             <div className="space-y-2">
-              {criticalEntities.map((entity) => (
-                <div key={entity.id} className="p-3 bg-red-50 rounded-lg border border-red-100">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm text-slate-900 truncate">{entity.value}</p>
-                      <Badge variant="outline" className={`${entityTypeColors[entity.entity_type]} border-0 text-xs mt-1`}>
-                        {entity.entity_type.replace(/_/g, ' ')}
-                      </Badge>
+              {critical.map((entity) => {
+                const meta = typeMeta(entity.entity_type);
+                return (
+                  <div key={entity.id} className="p-3 bg-red-50 rounded-lg border border-red-100">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm text-slate-900 truncate">{entity.value}</p>
+                        <Badge variant="outline" className={`${meta.badge} border-0 text-xs mt-1`}>
+                          {meta.label}
+                        </Badge>
+                      </div>
+                      <AlertTriangle className="w-4 h-4 text-red-600 flex-shrink-0" />
                     </div>
-                    <AlertTriangle className="w-4 h-4 text-red-600 flex-shrink-0" />
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardContent>

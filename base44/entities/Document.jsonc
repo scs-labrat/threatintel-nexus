@@ -57,6 +57,11 @@
         "type": "object"
       }
     },
+    "event_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date the activity described in the document took place"
+    },
     "processing_status": {
       "type": "string",
       "enum": [
@@ -99,6 +104,9 @@
         },
         "row_count": {
           "type": "number"
+        },
+        "archive": {
+          "type": "string"
         }
       }
     }

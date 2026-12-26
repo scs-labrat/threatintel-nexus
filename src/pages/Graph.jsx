@@ -34,14 +34,23 @@ export default function GraphPage() {
   const [hoveredNode, setHoveredNode] = useState(null);
 
   const { data: entities, isLoading: entitiesLoading } = useQuery({
-    queryKey: ['entities'],
-    queryFn: () => base44.entities.ThreatEntity.list(),
+    queryKey: ['graph-entities'],
+    queryFn: async () => {
+      const page = await base44.entities.ThreatEntity.filter(
+        {},
+        { sort: '-occurrence_count', limit: 400 }
+      );
+      return (page.items || []).filter((entity) => entity.role !== 'legitimate');
+    },
     initialData: [],
   });
 
   const { data: relationships, isLoading: relsLoading } = useQuery({
-    queryKey: ['relationships'],
-    queryFn: () => base44.entities.Relationship.list(),
+    queryKey: ['graph-relationships'],
+    queryFn: async () => {
+      const page = await base44.entities.Relationship.list('-created_date', { limit: 500 });
+      return page.items || [];
+    },
     initialData: [],
   });
 
@@ -63,7 +72,7 @@ export default function GraphPage() {
       id: entity.id,
       label: entity.value,
       type: entity.entity_type,
-      severity: entity.metadata?.severity,
+      severity: entity.severity || entity.metadata?.severity,
       x: 0,
       y: 0,
       vx: 0,
@@ -396,22 +405,22 @@ export default function GraphPage() {
                   <div>
                     <span className="text-sm text-slate-600">Type</span>
                     <div className="mt-1">
-                      <Badge className={typeColors[selectedEntity.entity_type]}>
+                      <Badge className={typeColors[selectedEntity.entity_type] || 'bg-slate-100 text-slate-800'}>
                         {selectedEntity.entity_type.replace(/_/g, ' ')}
                       </Badge>
                     </div>
                   </div>
-                  {selectedEntity.metadata?.severity && (
+                  {(selectedEntity.severity || selectedEntity.metadata?.severity) && (
                     <div>
                       <span className="text-sm text-slate-600">Severity</span>
                       <div className="mt-1">
                         <Badge variant="outline" className={
-                          selectedEntity.metadata.severity === 'critical' ? 'border-red-500 text-red-700' :
-                          selectedEntity.metadata.severity === 'high' ? 'border-orange-500 text-orange-700' :
-                          selectedEntity.metadata.severity === 'medium' ? 'border-yellow-500 text-yellow-700' :
+                          (selectedEntity.severity || selectedEntity.metadata?.severity) === 'critical' ? 'border-red-500 text-red-700' :
+                          (selectedEntity.severity || selectedEntity.metadata?.severity) === 'high' ? 'border-orange-500 text-orange-700' :
+                          (selectedEntity.severity || selectedEntity.metadata?.severity) === 'medium' ? 'border-yellow-500 text-yellow-700' :
                           'border-blue-500 text-blue-700'
                         }>
-                          {selectedEntity.metadata.severity}
+                          {selectedEntity.severity || selectedEntity.metadata?.severity}
                         </Badge>
                       </div>
                     </div>

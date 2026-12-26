@@ -7,55 +7,118 @@
       "enum": [
         "ip_address",
         "domain",
+        "url",
         "file_hash",
+        "file_path",
         "email",
+        "credential",
         "threat_actor",
         "malware",
         "vulnerability",
         "tool",
-        "technique"
+        "technique",
+        "data_category"
       ],
-      "description": "Type of cybersecurity entity"
+      "enumColors": [
+        "blue",
+        "purple",
+        "purple",
+        "gray",
+        "gray",
+        "blue",
+        "red",
+        "yellow",
+        "red",
+        "yellow",
+        "green",
+        "blue",
+        "gray"
+      ],
+      "description": "Canonical type of cybersecurity entity"
     },
     "value": {
       "type": "string",
       "description": "The actual value or name of the entity"
     },
+    "normalized_value": {
+      "type": "string",
+      "description": "Lowercased trimmed value used to merge sightings of the same indicator"
+    },
     "confidence_score": {
       "type": "number",
       "minimum": 0,
       "maximum": 1,
-      "description": "Confidence score of the extraction (0-1)"
+      "description": "Calibrated confidence score (0-1)"
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "orange",
+        "red"
+      ],
+      "description": "Severity rating for this indicator"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "attacker_infrastructure",
+        "victim",
+        "tooling",
+        "legitimate",
+        "unknown"
+      ],
+      "enumColors": [
+        "red",
+        "yellow",
+        "blue",
+        "gray",
+        "gray"
+      ],
+      "default": "unknown",
+      "description": "Whether this indicator is attacker infrastructure, victim data, tooling, or suppressed as legitimate"
     },
     "source_document_id": {
       "type": "string",
-      "description": "ID of the document this entity was extracted from"
+      "description": "Document where this entity was first seen"
+    },
+    "source_document_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Every document this indicator has been seen in"
+    },
+    "occurrence_count": {
+      "type": "number",
+      "default": 1,
+      "description": "How many times this indicator has been observed across imports"
+    },
+    "first_seen": {
+      "type": "string",
+      "format": "date-time",
+      "description": "First time this indicator was observed"
+    },
+    "last_seen": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Most recent time this indicator was observed"
     },
     "context": {
       "type": "string",
-      "description": "Surrounding text context where entity was found"
+      "description": "Surrounding text context where the entity was found"
     },
     "metadata": {
       "type": "object",
       "description": "Additional entity-specific metadata",
       "properties": {
-        "first_seen": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "last_seen": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "severity": {
-          "type": "string",
-          "enum": [
-            "low",
-            "medium",
-            "high",
-            "critical"
-          ]
-        },
         "tags": {
           "type": "array",
           "items": {
@@ -67,7 +130,7 @@
     "verified": {
       "type": "boolean",
       "default": false,
-      "description": "Whether this entity has been manually verified"
+      "description": "Whether this entity has been manually verified by an analyst"
     }
   },
   "required": [
