@@ -39,6 +39,10 @@ export default function UploadPage() {
   const [error, setError] = useState(null);
   const [zipArchive, setZipArchive] = useState(null);
   const [zipSelected, setZipSelected] = useState(new Set());
+  const [batchId, setBatchId] = useState(null);
+  const [batchDonePaths, setBatchDonePaths] = useState(new Set());
+  const [runSize, setRunSize] = useState(25);
+  const [runSummary, setRunSummary] = useState(null);
 
   const createDocumentMutation = useMutation({
     mutationFn: (docData) => base44.entities.Document.create(docData),
@@ -55,6 +59,9 @@ export default function UploadPage() {
     if (!/\.zip$/i.test(file.name)) {
       setZipArchive(null);
       setZipSelected(new Set());
+      setBatchId(null);
+      setBatchDonePaths(new Set());
+      setRunSummary(null);
       return;
     }
 
@@ -72,14 +79,32 @@ export default function UploadPage() {
         throw new Error('No readable source, config or text files were found in this archive.');
       }
 
+      const batchPage = await base44.entities.ImportBatch.filter(
+        { archive_name: file.name, status: 'in_progress' },
+        { sort: '-created_date', limit: 1 }
+      );
+      const existingBatch = (batchPage.items || [])[0] || null;
+      const donePaths = new Set(existingBatch?.completed_paths || []);
+      const remaining = archive.files.filter((f) => !donePaths.has(f.path));
+
+      setBatchId(existingBatch?.id || null);
+      setBatchDonePaths(donePaths);
       setZipArchive({ name: file.name, ...archive });
-      setZipSelected(new Set(archive.files.map((f) => f.path)));
+      setZipSelected(new Set(remaining.map((f) => f.path)));
+      setRunSummary(
+        existingBatch
+          ? `${donePaths.size} of ${archive.files.length} files were already analysed in earlier runs. ${remaining.length} to go.`
+          : null
+      );
     } catch (err) {
       setError(err.message || 'Could not read that archive');
       setStatus({ stage: 'failed', message: 'Could not read that archive' });
       setSelectedFile(null);
       setZipArchive(null);
       setZipSelected(new Set());
+      setBatchId(null);
+      setBatchDonePaths(new Set());
+      setRunSummary(null);
     }
 
     setProcessing(false);
@@ -106,6 +131,9 @@ export default function UploadPage() {
     setSelectedFile(null);
     setZipArchive(null);
     setZipSelected(new Set());
+    setBatchId(null);
+    setBatchDonePaths(new Set());
+    setRunSummary(null);
     setProgress(0);
     setStatus(null);
     setError(null);
@@ -397,18 +425,36 @@ Return relationships found:`,
   const processArchive = async () => {
     if (!zipArchive) return;
 
-    const chosen = zipArchive.files.filter((file) => zipSelected.has(file.path));
-    if (chosen.length === 0) return;
+    const pending = zipArchive.files.filter((file) => zipSelected.has(file.path));
+    if (pending.length === 0) return;
+
+    const chosen = pending.slice(0, runSize);
+    const archiveName = zipArchive.name.replace(/\.zip$/i, '');
+    const completedPaths = new Set(batchDonePaths);
 
     setProcessing(true);
     setProgress(0);
     setError(null);
+    setRunSummary(null);
 
     try {
+      let activeBatchId = batchId;
+
+      if (!activeBatchId) {
+        const batch = await base44.entities.ImportBatch.create({
+          archive_name: zipArchive.name,
+          status: 'in_progress',
+          total_files: zipArchive.files.length,
+          completed_paths: [...completedPaths],
+          last_run_date: new Date().toISOString()
+        });
+        activeBatchId = batch.id;
+        setBatchId(batch.id);
+      }
+
       const documentIds = [];
       const allEntities = [];
       const summaries = [];
-      const archiveName = zipArchive.name.replace(/\.zip$/i, '');
 
       for (let i = 0; i < chosen.length; i++) {
         const entry = chosen[i];
@@ -449,6 +495,12 @@ Return relationships found:`,
         allEntities.push(...saved);
         if (analysis.summary) summaries.push(analysis.summary);
 
+        completedPaths.add(entry.path);
+        await base44.entities.ImportBatch.update(activeBatchId, {
+          completed_paths: [...completedPaths],
+          last_run_date: new Date().toISOString()
+        });
+
         setProgress(Math.round(((i + 1) / chosen.length) * 90));
       }
 
@@ -463,19 +515,43 @@ Return relationships found:`,
         await saveRelationships(relationships, allEntities, documentIds[0]);
       }
 
-      setProgress(100);
-      setStatus({
-        stage: 'completed',
-        message: `Processed ${documentIds.length} files and extracted ${allEntities.length} entities.`
+      const remainingCount = zipArchive.files.filter((file) => !completedPaths.has(file.path)).length;
+      const allDone = remainingCount === 0;
+
+      await base44.entities.ImportBatch.update(activeBatchId, {
+        status: allDone ? 'completed' : 'in_progress',
+        completed_paths: [...completedPaths],
+        last_run_date: new Date().toISOString()
+      });
+
+      setBatchDonePaths(new Set(completedPaths));
+      setZipSelected((prev) => {
+        const next = new Set(prev);
+        chosen.forEach((file) => next.delete(file.path));
+        return next;
       });
 
       queryClient.invalidateQueries({ queryKey: ['documents'] });
       queryClient.invalidateQueries({ queryKey: ['entities'] });
       queryClient.invalidateQueries({ queryKey: ['relationships'] });
 
-      setTimeout(() => {
-        navigate(createPageUrl("Dashboard"));
-      }, 2000);
+      if (allDone) {
+        setProgress(100);
+        setStatus({
+          stage: 'completed',
+          message: `Archive complete: all ${zipArchive.files.length} files analysed.`
+        });
+        setTimeout(() => {
+          navigate(createPageUrl("Dashboard"));
+        }, 2500);
+      } else {
+        setProgress(0);
+        setProcessing(false);
+        setStatus({ stage: 'completed', message: 'Run finished' });
+        setRunSummary(
+          `This run analysed ${chosen.length} ${chosen.length === 1 ? 'file' : 'files'} and extracted ${allEntities.length} entities. ${remainingCount} of ${zipArchive.files.length} files still to go.`
+        );
+      }
     } catch (err) {
       console.error('Archive processing error:', err);
       setError(err.message || 'Failed to process the archive');
@@ -550,8 +626,12 @@ Return relationships found:`,
           <ZipReview
             archive={zipArchive}
             selected={zipSelected}
+            doneCount={batchDonePaths.size}
+            runSize={runSize}
+            runSummary={runSummary}
             onToggle={handleToggleZipFile}
             onToggleAll={handleToggleAllZipFiles}
+            onRunSizeChange={setRunSize}
             onProcess={processArchive}
             onRemove={handleRemoveFile}
           />

@@ -26,9 +26,9 @@ const SKIP_DIRECTORIES = [
   ".idea", ".vscode", ".terraform", "pods", "deriveddata"
 ];
 
-const MAX_FILES = 300;
-const MAX_FILE_BYTES = 200 * 1024;
-const MAX_TOTAL_BYTES = 12 * 1024 * 1024;
+const MAX_FILES = 1000;
+const MAX_FILE_BYTES = 300 * 1024;
+const MAX_TOTAL_BYTES = 30 * 1024 * 1024;
 
 function isWantedPath(path) {
   const lower = path.toLowerCase();

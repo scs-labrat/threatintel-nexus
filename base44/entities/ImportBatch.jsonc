@@ -1,0 +1,83 @@
+{
+  "name": "ImportBatch",
+  "type": "object",
+  "properties": {
+    "archive_name": {
+      "type": "string",
+      "description": "Name of the uploaded ZIP archive this batch belongs to"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "in_progress",
+        "completed"
+      ],
+      "default": "in_progress",
+      "enumColors": [
+        "blue",
+        "green"
+      ],
+      "description": "Whether every file in the archive has been analysed"
+    },
+    "total_files": {
+      "type": "number",
+      "description": "Number of readable files found in the archive"
+    },
+    "completed_paths": {
+      "type": "array",
+      "description": "Paths of the files already analysed in earlier runs",
+      "items": {
+        "type": "string"
+      }
+    },
+    "last_run_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the last run on this archive finished a file"
+    }
+  },
+  "required": [
+    "archive_name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
