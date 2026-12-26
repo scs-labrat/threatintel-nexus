@@ -113,6 +113,53 @@ Return relationships found:`,
   return result.relationships || [];
 }
 
+const CONTENT_SCHEMA = {
+  type: "object",
+  properties: {
+    summary: { type: "string" },
+    key_findings: { type: "array", items: { type: "string" } },
+    threat_level: { type: "string" },
+    entities: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          entity_type: { type: "string" },
+          value: { type: "string" },
+          confidence_score: { type: "number" },
+          context: { type: "string" },
+          severity: { type: "string" }
+        }
+      }
+    }
+  }
+};
+
+export async function analyzeContent(text, label) {
+  const result = await base44.integrations.Core.InvokeLLM({
+    prompt: `You are a cybersecurity threat intelligence analyst reviewing a source file${label ? ` (${label})` : ""}.
+
+Do all three of the following in one pass:
+1. Write a summary of what this file contains and any security-relevant behaviour (2-4 sentences).
+2. List the key findings as short bullet points. If nothing security-relevant exists, say so.
+3. Rate the overall threat level: low, medium, high or critical.
+4. Extract every threat entity present: IP addresses, domains, file hashes, email addresses, threat actor names, malware names, vulnerabilities (CVE), tools and techniques. For each give its type, value, a confidence score from 0 to 1, a short context snippet, and a severity where relevant. If there are none, return an empty list.
+
+File content:
+${text.slice(0, 6000)}
+
+Respond in JSON.`,
+    response_json_schema: CONTENT_SCHEMA
+  });
+
+  return {
+    summary: result.summary || "",
+    keyFindings: result.key_findings || [],
+    threatLevel: result.threat_level || "low",
+    entities: result.entities || []
+  };
+}
+
 export async function saveEntities(entities, documentId) {
   if (!entities || entities.length === 0) return [];
 
