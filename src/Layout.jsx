@@ -9,8 +9,7 @@ import {
   FileText,
   Shield,
   Activity,
-  Brain,
-  Github
+  Brain
 } from "lucide-react";
 import {
   Sidebar,
@@ -41,11 +40,6 @@ const navigationItems = [
     title: "Documents",
     url: createPageUrl("Documents"),
     icon: FileText,
-  },
-  {
-    title: "Repo Scanner",
-    url: createPageUrl("RepoScan"),
-    icon: Github,
   },
   {
     title: "Intelligence Graph",
