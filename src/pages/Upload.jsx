@@ -24,6 +24,9 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import FileDropZone from "../components/upload/FileDropZone";
 import FilePreview from "../components/upload/FilePreview";
 import ProcessingStatus from "../components/upload/ProcessingStatus";
+import ZipReview from "../components/upload/ZipReview";
+import { readZipArchive } from "@/lib/zipReader";
+import { analyzeContent, saveEntities, extractRelationships, saveRelationships } from "@/lib/intelPipeline";
 
 export default function UploadPage() {
   const navigate = useNavigate();
@@ -34,6 +37,8 @@ export default function UploadPage() {
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
+  const [zipArchive, setZipArchive] = useState(null);
+  const [zipSelected, setZipSelected] = useState(new Set());
 
   const createDocumentMutation = useMutation({
     mutationFn: (docData) => base44.entities.Document.create(docData),
@@ -42,14 +47,65 @@ export default function UploadPage() {
     },
   });
 
-  const handleFileSelect = (file) => {
-    setSelectedFile(file);
+  const handleFileSelect = async (file) => {
     setError(null);
     setStatus(null);
+    setSelectedFile(file);
+
+    if (!/\.zip$/i.test(file.name)) {
+      setZipArchive(null);
+      setZipSelected(new Set());
+      return;
+    }
+
+    setProcessing(true);
+    setProgress(0);
+    setStatus({ stage: 'extracting', message: 'Reading archive...' });
+
+    try {
+      const archive = await readZipArchive(file, ({ current, total, label }) => {
+        setProgress(Math.round((current / total) * 100));
+        setStatus({ stage: 'extracting', message: `Unpacking ${current} of ${total}: ${label}` });
+      });
+
+      if (archive.files.length === 0) {
+        throw new Error('No readable source, config or text files were found in this archive.');
+      }
+
+      setZipArchive({ name: file.name, ...archive });
+      setZipSelected(new Set(archive.files.map((f) => f.path)));
+    } catch (err) {
+      setError(err.message || 'Could not read that archive');
+      setStatus({ stage: 'failed', message: 'Could not read that archive' });
+      setSelectedFile(null);
+      setZipArchive(null);
+      setZipSelected(new Set());
+    }
+
+    setProcessing(false);
+    setProgress(0);
+  };
+
+  const handleToggleZipFile = (path) => {
+    setZipSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  };
+
+  const handleToggleAllZipFiles = () => {
+    if (!zipArchive) return;
+    setZipSelected((prev) =>
+      prev.size === zipArchive.files.length ? new Set() : new Set(zipArchive.files.map((f) => f.path))
+    );
   };
 
   const handleRemoveFile = () => {
     setSelectedFile(null);
+    setZipArchive(null);
+    setZipSelected(new Set());
     setProgress(0);
     setStatus(null);
     setError(null);
@@ -338,6 +394,98 @@ Return relationships found:`,
     }
   };
 
+  const processArchive = async () => {
+    if (!zipArchive) return;
+
+    const chosen = zipArchive.files.filter((file) => zipSelected.has(file.path));
+    if (chosen.length === 0) return;
+
+    setProcessing(true);
+    setProgress(0);
+    setError(null);
+
+    try {
+      const documentIds = [];
+      const allEntities = [];
+      const summaries = [];
+      const archiveName = zipArchive.name.replace(/\.zip$/i, '');
+
+      for (let i = 0; i < chosen.length; i++) {
+        const entry = chosen[i];
+
+        setStatus({
+          stage: 'extracting',
+          message: `File ${i + 1} of ${chosen.length}: ${entry.path}`
+        });
+        setProgress(Math.round((i / chosen.length) * 90));
+
+        const analysis = await analyzeContent(entry.text, entry.path);
+
+        const document = await base44.entities.Document.create({
+          title: `${archiveName}/${entry.path}`,
+          file_type: 'txt',
+          original_language: 'english',
+          summary: analysis.summary,
+          key_findings: analysis.keyFindings,
+          threat_level: analysis.threatLevel,
+          extracted_text: entry.text.slice(0, 40000),
+          processing_status: 'completed',
+          entities_extracted_count: 0,
+          metadata: {
+            file_size: entry.size,
+            upload_date: new Date().toISOString(),
+            row_count: null
+          }
+        });
+
+        const saved = await saveEntities(analysis.entities, document.id);
+        if (saved.length > 0) {
+          await base44.entities.Document.update(document.id, {
+            entities_extracted_count: saved.length
+          });
+        }
+
+        documentIds.push(document.id);
+        allEntities.push(...saved);
+        if (analysis.summary) summaries.push(analysis.summary);
+
+        setProgress(Math.round(((i + 1) / chosen.length) * 90));
+      }
+
+      if (allEntities.length > 1) {
+        setStatus({ stage: 'extracting_relationships', message: 'Linking entities across files...' });
+
+        const relationships = await extractRelationships(
+          summaries.join('\n').slice(0, 4000),
+          allEntities
+        );
+
+        await saveRelationships(relationships, allEntities, documentIds[0]);
+      }
+
+      setProgress(100);
+      setStatus({
+        stage: 'completed',
+        message: `Processed ${documentIds.length} files and extracted ${allEntities.length} entities.`
+      });
+
+      queryClient.invalidateQueries({ queryKey: ['documents'] });
+      queryClient.invalidateQueries({ queryKey: ['entities'] });
+      queryClient.invalidateQueries({ queryKey: ['relationships'] });
+
+      setTimeout(() => {
+        navigate(createPageUrl("Dashboard"));
+      }, 2000);
+    } catch (err) {
+      console.error('Archive processing error:', err);
+      setError(err.message || 'Failed to process the archive');
+      setStatus({ stage: 'failed', message: 'Processing failed' });
+      setProcessing(false);
+    }
+  };
+
+  const isZip = !!selectedFile && /\.zip$/i.test(selectedFile.name);
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
       <div className="max-w-4xl mx-auto">
@@ -384,13 +532,33 @@ Return relationships found:`,
           </Card>
         )}
 
+        {/* Error */}
+        {!processing && error && (
+          <Alert variant="destructive" className="mb-6">
+            <XCircle className="h-4 w-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
         {/* File Upload Area */}
         {!selectedFile && !processing && (
           <FileDropZone onFileSelect={handleFileSelect} />
         )}
 
+        {/* Archive Review */}
+        {isZip && zipArchive && !processing && (
+          <ZipReview
+            archive={zipArchive}
+            selected={zipSelected}
+            onToggle={handleToggleZipFile}
+            onToggleAll={handleToggleAllZipFiles}
+            onProcess={processArchive}
+            onRemove={handleRemoveFile}
+          />
+        )}
+
         {/* File Preview */}
-        {selectedFile && !processing && (
+        {selectedFile && !isZip && !processing && (
           <FilePreview 
             file={selectedFile} 
             language={language}
@@ -425,7 +593,7 @@ Return relationships found:`,
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">2</span>
-                  <span><strong>Text Extraction:</strong> OCR will extract text from PDFs and images, CSV will be parsed</span>
+                  <span><strong>Text Extraction:</strong> OCR will extract text from PDFs and images, CSV will be parsed, and a repository ZIP is unpacked into its source, config and documentation files</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">3</span>
