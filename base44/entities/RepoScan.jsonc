@@ -1,0 +1,69 @@
+{
+  "name": "RepoScan",
+  "type": "object",
+  "properties": {
+    "repo_full_name": {
+      "type": "string",
+      "description": "Repository in owner/name form"
+    },
+    "branch": {
+      "type": "string",
+      "description": "Branch or commit reference that was scanned"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "github"
+      ],
+      "default": "github",
+      "description": "Source control provider"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "scanning",
+        "completed",
+        "failed"
+      ],
+      "default": "pending",
+      "description": "Current scan status"
+    },
+    "file_categories": {
+      "type": "array",
+      "description": "Which file categories were included in the scan",
+      "items": {
+        "type": "string"
+      }
+    },
+    "files_analyzed": {
+      "type": "number",
+      "default": 0,
+      "description": "How many files were analysed"
+    },
+    "entities_found": {
+      "type": "number",
+      "default": 0,
+      "description": "Total entities extracted across all files"
+    },
+    "relationships_found": {
+      "type": "number",
+      "default": 0,
+      "description": "Total relationships created across all files"
+    },
+    "document_ids": {
+      "type": "array",
+      "description": "Documents created from this scan",
+      "items": {
+        "type": "string"
+      }
+    },
+    "error_message": {
+      "type": "string",
+      "description": "Failure reason when status is failed"
+    }
+  },
+  "required": [
+    "repo_full_name"
+  ]
+}
