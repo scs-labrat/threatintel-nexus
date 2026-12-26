@@ -1,4 +1,5 @@
 import { base44 } from "@/api/base44Client";
+import { withRateLimitRetry } from "@/lib/rateLimit";
 
 const SUMMARY_SCHEMA = {
   type: "object",
@@ -163,9 +164,9 @@ Respond in JSON.`,
 export async function saveEntities(entities, documentId) {
   if (!entities || entities.length === 0) return [];
 
-  return await Promise.all(
-    entities.map((entity) =>
-      base44.entities.ThreatEntity.create({
+  return await withRateLimitRetry(() =>
+    base44.entities.ThreatEntity.bulkCreate(
+      entities.map((entity) => ({
         entity_type: entity.entity_type,
         value: entity.value,
         confidence_score: entity.confidence_score,
@@ -176,7 +177,7 @@ export async function saveEntities(entities, documentId) {
           first_seen: new Date().toISOString(),
           tags: []
         }
-      })
+      }))
     )
   );
 }
@@ -184,13 +185,13 @@ export async function saveEntities(entities, documentId) {
 export async function saveRelationships(relationships, savedEntities, documentId) {
   if (!relationships || relationships.length === 0) return [];
 
-  const pending = relationships
+  const payload = relationships
     .map((rel) => {
       const source = savedEntities.find((e) => e.value === rel.source_value);
       const target = savedEntities.find((e) => e.value === rel.target_value);
       if (!source || !target) return null;
 
-      return base44.entities.Relationship.create({
+      return {
         source_entity_id: source.id,
         target_entity_id: target.id,
         relationship_type: (rel.relationship_type || "related_to").toLowerCase().replace(/ /g, "_"),
@@ -201,9 +202,11 @@ export async function saveRelationships(relationships, savedEntities, documentId
           first_observed: new Date().toISOString(),
           frequency: 1
         }
-      });
+      };
     })
     .filter((p) => p !== null);
 
-  return await Promise.all(pending);
+  if (payload.length === 0) return [];
+
+  return await withRateLimitRetry(() => base44.entities.Relationship.bulkCreate(payload));
 }

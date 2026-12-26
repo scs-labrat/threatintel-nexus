@@ -27,6 +27,7 @@ import ProcessingStatus from "../components/upload/ProcessingStatus";
 import ZipReview from "../components/upload/ZipReview";
 import { readZipArchive } from "@/lib/zipReader";
 import { analyzeContent, saveEntities, extractRelationships, saveRelationships } from "@/lib/intelPipeline";
+import { withRateLimitRetry } from "@/lib/rateLimit";
 
 export default function UploadPage() {
   const navigate = useNavigate();
@@ -467,39 +468,38 @@ Return relationships found:`,
 
         const analysis = await analyzeContent(entry.text, entry.path);
 
-        const document = await base44.entities.Document.create({
-          title: `${archiveName}/${entry.path}`,
-          file_type: 'txt',
-          original_language: 'english',
-          summary: analysis.summary,
-          key_findings: analysis.keyFindings,
-          threat_level: analysis.threatLevel,
-          extracted_text: entry.text.slice(0, 40000),
-          processing_status: 'completed',
-          entities_extracted_count: 0,
-          metadata: {
-            file_size: entry.size,
-            upload_date: new Date().toISOString(),
-            row_count: null
-          }
-        });
+        const document = await withRateLimitRetry(() =>
+          base44.entities.Document.create({
+            title: `${archiveName}/${entry.path}`,
+            file_type: 'txt',
+            original_language: 'english',
+            summary: analysis.summary,
+            key_findings: analysis.keyFindings,
+            threat_level: analysis.threatLevel,
+            extracted_text: entry.text.slice(0, 40000),
+            processing_status: 'completed',
+            entities_extracted_count: analysis.entities.length,
+            metadata: {
+              file_size: entry.size,
+              upload_date: new Date().toISOString(),
+              row_count: null
+            }
+          })
+        );
 
         const saved = await saveEntities(analysis.entities, document.id);
-        if (saved.length > 0) {
-          await base44.entities.Document.update(document.id, {
-            entities_extracted_count: saved.length
-          });
-        }
 
         documentIds.push(document.id);
         allEntities.push(...saved);
         if (analysis.summary) summaries.push(analysis.summary);
 
         completedPaths.add(entry.path);
-        await base44.entities.ImportBatch.update(activeBatchId, {
-          completed_paths: [...completedPaths],
-          last_run_date: new Date().toISOString()
-        });
+        await withRateLimitRetry(() =>
+          base44.entities.ImportBatch.update(activeBatchId, {
+            completed_paths: [...completedPaths],
+            last_run_date: new Date().toISOString()
+          })
+        );
 
         setProgress(Math.round(((i + 1) / chosen.length) * 90));
       }
