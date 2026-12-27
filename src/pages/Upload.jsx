@@ -29,13 +29,19 @@ import { listArchiveEntries, extractArchiveEntries } from "@/lib/zipReader";
 import { analyzeContent, saveEntities, extractRelationships, saveRelationships } from "@/lib/intelPipeline";
 import { extractDocumentText } from "@/lib/documentText";
 import { readTextCapped } from "@/lib/readTextCapped";
+import { buildSqlDigest, scanIndicators } from "@/lib/sqlDigest";
+import { sampleText } from "@/lib/textSample";
 import { withRateLimitRetry } from "@/lib/rateLimit";
 import { extractEventDate } from "@/lib/eventDate";
 import { asItems } from "@/lib/query";
 import { useCase } from "@/lib/CaseContext";
 
-// Models reject very long inputs, so analysis reads the first part of a large file
+// Models reject very long inputs, so only this much of a file reaches them
 const MAX_ANALYSIS_CHARS = 60000;
+// Text files are read well beyond that, so the analysed portion can be spread across the file
+const MAX_READ_CHARS = 1000000;
+// SQL scripts are read almost whole so every table and row can be counted
+const MAX_SQL_PARSE_CHARS = 5000000;
 
 export default function UploadPage() {
   const navigate = useNavigate();
@@ -249,10 +255,38 @@ export default function UploadPage() {
           });
           extractedText = extractResult;
         } else {
-          extractedText = await readTextCapped(file_url, MAX_ANALYSIS_CHARS);
+          extractedText = await readTextCapped(
+            file_url,
+            fileType === 'sql' ? MAX_SQL_PARSE_CHARS : MAX_READ_CHARS
+          );
         }
         
         setProgress(30);
+      }
+
+      // Database content is analysed through its tables, and long text through windows
+      // spread across the whole file, so nothing after the opening is silently dropped.
+      let analysisText = extractedText || '';
+      let scannedEntities = [];
+      let rowCount = csvData ? csvData.length : null;
+
+      if (fileType === 'sql' || fileType === 'database') {
+        const structure = buildSqlDigest(analysisText);
+
+        if (structure.tables.length > 0) {
+          analysisText = structure.digest;
+          rowCount = structure.rowCount;
+          setStatus({
+            stage: 'extracting',
+            message: `Read ${structure.tables.length} tables with ${structure.rowCount.toLocaleString()} rows.`
+          });
+        }
+
+        scannedEntities = scanIndicators(extractedText);
+      }
+
+      if (analysisText.length > MAX_ANALYSIS_CHARS) {
+        analysisText = sampleText(analysisText, MAX_ANALYSIS_CHARS);
       }
 
       extractedText = (extractedText || '').slice(0, MAX_ANALYSIS_CHARS);
@@ -262,15 +296,15 @@ export default function UploadPage() {
       if (language === 'persian') {
         setStatus({ stage: 'translating', message: 'Translating from Persian to English...' });
         translatedText = await base44.integrations.Core.InvokeLLM({
-          prompt: `Translate the following Persian text to English. Maintain all technical terms and proper nouns accurately:\n\n${extractedText || 'See attached document'}`,
-          file_urls: extractedText ? undefined : [file_url]
+          prompt: `Translate the following Persian text to English. Maintain all technical terms and proper nouns accurately:\n\n${analysisText || 'See attached document'}`,
+          file_urls: analysisText ? undefined : [file_url]
         });
         setProgress(40);
       }
 
       // Generate summary and key findings
       setStatus({ stage: 'summarizing', message: 'Generating document summary...' });
-      const textToSummarize = translatedText || extractedText;
+      const textToSummarize = translatedText || analysisText;
       
       const summaryResult = await base44.integrations.Core.InvokeLLM({
         prompt: `Analyze this cybersecurity threat intelligence document and provide:
@@ -317,7 +351,7 @@ Provide your analysis in JSON format:`,
         metadata: {
           file_size: selectedFile.size,
           upload_date: new Date().toISOString(),
-          row_count: csvData ? csvData.length : null
+          row_count: rowCount
         }
       };
 
@@ -363,7 +397,7 @@ Provide your analysis in JSON format:`,
 
       // Save extracted entities (merged with anything already known)
       const savedEntities = await saveEntities(
-        entitiesResult.entities || [],
+        [...(entitiesResult.entities || []), ...scannedEntities],
         document.id,
         selectedFile.name,
         caseId
@@ -793,7 +827,7 @@ Return relationships found:`,
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">2</span>
-                  <span><strong>Text Extraction:</strong> OCR will extract text from PDFs and images, CSV will be parsed, SQL scripts and database files (DB, SQLite, MDB, ACCDB, DBF) are read for tables and records, and a repository ZIP is unpacked into its source, config and documentation files, including any PDF, Word, Excel or PowerPoint documents inside it</span>
+                  <span><strong>Text Extraction:</strong> OCR will extract text from PDFs and images, CSV will be parsed, SQL scripts and database files (DB, SQLite, MDB, ACCDB, DBF) are parsed into their tables and records, which are then analysed in full, and a repository ZIP is unpacked into its source, config and documentation files, including any PDF, Word, Excel or PowerPoint documents inside it</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">3</span>
