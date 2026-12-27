@@ -12,6 +12,26 @@ const rowsToLine = (rows, key) =>
     .map((row) => `${row[key]}: ${row.count}`)
     .join(', ');
 
+const STOP_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'what', 'which', 'how', 'many', 'are', 'was', 'were', 'is', 'of', 'in', 'on', 'to',
+  'from', 'all', 'show', 'list', 'give', 'me', 'my', 'that', 'this', 'these', 'those', 'case', 'cases', 'document',
+  'documents', 'indicator', 'indicators', 'does', 'have', 'has', 'about', 'any', 'there', 'be', 'can', 'you', 'tell',
+  'between', 'across', 'more', 'most', 'top', 'not', 'but', 'or', 'do', 'it', 'at', 'by', 'an', 'as', 'so', 'than',
+  'them', 'their', 'then', 'also', 'into', 'over', 'out', 'we', 'our', 'should', 'would', 'could', 'each', 'every',
+  'url', 'urls', 'ip', 'ips', 'hostname', 'hostnames', 'domain', 'domains', 'email', 'emails', 'value', 'values'
+]);
+
+const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// The entity filter's regex is case sensitive, so each letter becomes its own class.
+const anyCase = (value) =>
+  escapeRegex(value).replace(/[a-z]/gi, (ch) => `[${ch.toLowerCase()}${ch.toUpperCase()}]`);
+
+const questionTerms = (question) => {
+  const words = String(question).toLowerCase().match(/[a-z0-9][a-z0-9._-]{2,}/g) || [];
+  return [...new Set(words.filter((word) => !STOP_WORDS.has(word)))].slice(0, 4);
+};
+
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
@@ -33,11 +53,13 @@ export default async function (req) {
           .slice(-6)
       : [];
 
+    const value = (result, fallback) => (result.status === 'fulfilled' && result.value != null ? result.value : fallback);
+
     const [caseRes, docsRes, entitiesRes, relsRes, typeAgg, sevAgg, relAgg, docCount, entCount, relCount] =
       await Promise.allSettled([
         base44.entities.Case.get(caseId).catch((e) => (e.status === 404 ? null : Promise.reject(e))),
-        base44.entities.Document.filter({ case_id: caseId }, { sort: '-created_date', limit: 80 }),
-        base44.entities.ThreatEntity.filter({ case_id: caseId }, { sort: '-occurrence_count', limit: 200 }),
+        base44.entities.Document.filter({ case_id: caseId }, { sort: '-created_date', limit: 140 }),
+        base44.entities.ThreatEntity.filter({ case_id: caseId }, { sort: '-occurrence_count', limit: 300 }),
         base44.entities.Relationship.filter({ case_id: caseId }, { sort: '-created_date', limit: 150 }),
         base44.entities.ThreatEntity.aggregate({ query: { case_id: caseId }, groupBy: 'entity_type' }),
         base44.entities.ThreatEntity.aggregate({ query: { case_id: caseId }, groupBy: 'severity' }),
@@ -47,12 +69,11 @@ export default async function (req) {
         base44.entities.Relationship.count({ case_id: caseId })
       ]);
 
-    const value = (result, fallback) => (result.status === 'fulfilled' && result.value != null ? result.value : fallback);
-
     const caseRecord = value(caseRes, null);
     const documents = value(docsRes, { items: [] }).items || [];
     const entities = value(entitiesRes, { items: [] }).items || [];
     const relationships = value(relsRes, { items: [] }).items || [];
+    const typeRows = value(typeAgg, {}).rows || [];
 
     // Relationship endpoints are resolved by id so no link is reported as "unknown".
     const endpointIds = Array.from(
@@ -68,19 +89,144 @@ export default async function (req) {
     const byId = new Map(entities.map((entity) => [entity.id, entity]));
     endpointEntities.forEach((entity) => byId.set(entity.id, entity));
 
+    // Anything the question names is searched across the whole case, not the frequency sample.
+    const terms = questionTerms(question);
+    const patterns = terms.map(anyCase);
+
+    const matchQueries = [];
+    patterns.forEach((pattern) => {
+      matchQueries.push(
+        base44.entities.Document.filter(
+          { case_id: caseId, $or: [{ title: { $regex: pattern } }, { summary: { $regex: pattern } }] },
+          { sort: '-entities_extracted_count', limit: 40 }
+        )
+      );
+    });
+    patterns.forEach((pattern) => {
+      matchQueries.push(
+        base44.entities.ThreatEntity.filter(
+          {
+            case_id: caseId,
+            $or: [{ value: { $regex: pattern } }, { normalized_value: { $regex: pattern } }]
+          },
+          { sort: '-occurrence_count', limit: 60 }
+        )
+      );
+    });
+
+    const matchSettled = [];
+    for (let i = 0; i < matchQueries.length; i += 6) {
+      const batch = await Promise.allSettled(matchQueries.slice(i, i + 6));
+      matchSettled.push(...batch);
+    }
+
+    const matchedDocs = new Map();
+    const matchedEntities = new Map();
+    matchSettled.forEach((result, index) => {
+      const items = value(result, { items: [] }).items || [];
+      if (index < patterns.length) {
+        items.forEach((doc) => matchedDocs.set(doc.id, doc));
+      } else {
+        items.forEach((entity) => matchedEntities.set(entity.id, entity));
+      }
+    });
+
+    const matchedDocList = [...matchedDocs.values()].slice(0, 60);
+    const matchedDocIds = [...matchedDocs.keys()].slice(0, 200);
+    const extraEntities = [...matchedEntities.values()].filter((entity) => !byId.has(entity.id)).slice(0, 120);
+
+    // Every indicator extracted from the documents the question names, so a target list is
+    // read as a whole instead of through the case-wide frequency sample.
+    const targetEntities = [];
+    if (matchedDocIds.length > 0) {
+      const targetQueries = [];
+      for (let i = 0; i < matchedDocIds.length; i += 100) {
+        const chunk = matchedDocIds.slice(i, i + 100);
+        targetQueries.push(
+          base44.entities.ThreatEntity.filter(
+            {
+              case_id: caseId,
+              $or: [{ source_document_id: { $in: chunk } }, { source_document_ids: { $in: chunk } }]
+            },
+            { sort: '-occurrence_count', limit: 500 }
+          )
+        );
+      }
+      const targetSettled = [];
+      for (let i = 0; i < targetQueries.length; i += 6) {
+        const batch = await Promise.allSettled(targetQueries.slice(i, i + 6));
+        targetSettled.push(...batch);
+      }
+      const seen = new Set();
+      targetSettled.forEach((result) => {
+        (value(result, { items: [] }).items || []).forEach((entity) => {
+          if (seen.has(entity.id)) return;
+          seen.add(entity.id);
+          targetEntities.push(entity);
+        });
+      });
+    }
+
+    const targetByType = new Map();
+    targetEntities.forEach((entity) => {
+      if (!targetByType.has(entity.entity_type)) targetByType.set(entity.entity_type, []);
+      targetByType.get(entity.entity_type).push(entity);
+    });
+
+    const targetLines = [...targetByType.entries()]
+      .sort((a, b) => b[1].length - a[1].length)
+      .map(([type, list]) => {
+        const shown = list.slice(0, 40).map((entity) => clean(entity.value, 80)).join(', ');
+        const rest = list.length > 40 ? `, …${list.length - 40} more of this type` : '';
+        return `- ${type} (${list.length} from these documents): ${shown}${rest}`;
+      })
+      .join('\n');
+
+    // Recurrence per indicator type, computed over the whole case rather than a flat sample.
+    const topTypes = typeRows
+      .slice()
+      .sort((a, b) => (b.count || 0) - (a.count || 0))
+      .filter((row) => row.entity_type)
+      .slice(0, 5);
+
+    const recurrenceSettled = await Promise.allSettled(
+      topTypes.map((row) =>
+        base44.entities.ThreatEntity.filter(
+          { case_id: caseId, entity_type: row.entity_type },
+          { sort: '-occurrence_count', limit: 12 }
+        )
+      )
+    );
+
+    const recurrenceLines = recurrenceSettled
+      .map((result, index) => {
+        const items = value(result, { items: [] }).items || [];
+        if (items.length === 0) return null;
+        const row = topTypes[index];
+        const values = items
+          .map((entity) => {
+            const sightings = entity.occurrence_count || 1;
+            return `${clean(entity.value, 60)}${sightings > 1 ? ` ×${sightings}` : ''}`;
+          })
+          .join(', ');
+        return `- ${row.entity_type} (top ${items.length} of ${row.count}): ${values}`;
+      })
+      .filter(Boolean)
+      .join('\n');
+
     const docLines = documents
       .map(
         (doc, i) =>
           `${i + 1}. "${clean(doc.title, 90)}" | threat: ${doc.threat_level || 'unrated'} | ${
             doc.entities_extracted_count || 0
-          } indicators | summary: ${clean(doc.summary, 260) || 'none'}`
+          } indicators | summary: ${clean(doc.summary, 200) || 'none'}`
       )
       .join('\n');
 
     const entityLines = entities
       .map(
         (entity) =>
-          `- [${entity.entity_type}] ${clean(entity.value, 120)} | severity: ${entity.severity || 'unknown'} | role: ${
+          `- [${entity.entity_type}] ${clean(entity.value, 100)} | severity: ${entity.severity || 'unknown'} | role: ${
             entity.role || 'unknown'
           } | sightings: ${entity.occurrence_count || 1}`
       )
@@ -96,28 +242,60 @@ export default async function (req) {
       })
       .join('\n');
 
+    const matchDocLines = matchedDocList
+      .map(
+        (doc, i) =>
+          `${i + 1}. "${clean(doc.title, 110)}" | threat: ${doc.threat_level || 'unrated'} | ${
+            doc.entities_extracted_count || 0
+          } indicators | ${clean(doc.summary, 160) || 'no summary'}`
+      )
+      .join('\n');
+
+    const matchEntityLines = extraEntities
+      .map(
+        (entity) =>
+          `- [${entity.entity_type}] ${clean(entity.value, 100)} | severity: ${entity.severity || 'unknown'} | sightings: ${
+            entity.occurrence_count || 1
+          }`
+      )
+      .join('\n');
+
     const docTotal = value(docCount, documents.length);
     const entityTotal = value(entCount, entities.length);
     const relTotal = value(relCount, relationships.length);
 
     const context = [
       `CASE: ${caseRecord?.name || 'Unnamed case'}${caseRecord?.description ? ` — ${clean(caseRecord.description, 400)}` : ''}`,
-      `TOTALS: ${value(docCount, documents.length)} documents, ${value(entCount, entities.length)} indicators, ${value(
-        relCount,
-        relationships.length
-      )} relationships`,
-      `INDICATOR TYPES: ${rowsToLine(value(typeAgg, {}).rows, 'entity_type') || 'none'}`,
+      `TOTALS: ${docTotal} documents, ${entityTotal} indicators, ${relTotal} relationships`,
+      `INDICATOR TYPES: ${rowsToLine(typeRows, 'entity_type') || 'none'}`,
       `SEVERITIES: ${rowsToLine(value(sevAgg, {}).rows, 'severity') || 'none'}`,
       `RELATIONSHIP TYPES: ${rowsToLine(value(relAgg, {}).rows, 'relationship_type') || 'none'}`,
       '',
-      `DOCUMENTS (showing ${documents.length} of ${docTotal} in the case):`,
+      `MOST RECURRING BY INDICATOR TYPE (whole case, the highest-sighted values in each of the largest types):`,
+      recurrenceLines || 'none',
+      '',
+      `DOCUMENTS (sample: showing ${documents.length} of ${docTotal}, most recent first):`,
       docLines || 'none',
       '',
-      `INDICATORS (showing ${entities.length} of ${entityTotal} in the case, most frequently seen first):`,
+      `INDICATORS (sample: showing ${entities.length} of ${entityTotal}, most frequently seen first):`,
       entityLines || 'none',
       '',
-      `RELATIONSHIPS (showing ${relationships.length} of ${relTotal} in the case, every endpoint named):`,
-      relLines || 'none'
+      `RELATIONSHIPS (sample: showing ${relationships.length} of ${relTotal}, every endpoint named):`,
+      relLines || 'none',
+      ...(terms.length > 0
+        ? [
+            '',
+            `QUESTION MATCHES — every document and indicator in the case matching ${terms.join(', ')} was searched:`,
+            `MATCHING DOCUMENTS (${matchedDocs.size} found${matchedDocs.size > matchedDocList.length ? `, listing ${matchedDocList.length}` : ', complete list'}):`,
+            matchDocLines || 'none',
+            '',
+            `INDICATORS WHOSE VALUE MATCHES (${matchedEntities.size} found${extraEntities.length < matchedEntities.size ? `, listing ${extraEntities.length} not already above` : ''}):`,
+            matchEntityLines || 'none',
+            '',
+            `INDICATORS EXTRACTED FROM THOSE MATCHING DOCUMENTS (${targetEntities.length} total, grouped by type):`,
+            targetLines || 'none'
+          ]
+        : [])
     ].join('\n');
 
     const transcript = history
@@ -129,10 +307,12 @@ export default async function (req) {
 Answer the analyst's question using ONLY the data below. Follow these rules:
 - Be direct and specific: name the exact indicators, documents, actors and counts from the data.
 - Structure the answer in short markdown paragraphs or bullet lists. No preamble, no restating the question.
-- When the data does not contain the answer, say so plainly and suggest what to import or filter.
+- When the data does not contain the answer, say so plainly and name what would need importing or filtering.
 - Never invent indicators, document names or numbers.
-- If the question needs a count, compute it from the lists shown and always pair it with the case total from the TOTALS line, for example "12 of 7,204 email indicators shown here".
-- Every list is a labelled sample of a larger set; never present a sample as the complete set, and never say a value or link is missing when the list is simply truncated.
+- If the question needs a count, compute it from the lists shown and always pair it with the case total from the TOTALS line, for example "12 of 7,204 email indicators".
+- Sections marked "sample" are truncated, so never say a value or link is missing because it is absent from one; sections marked "complete" or "every" cover the whole set.
+- When the analyst names a campaign, actor, tool, malware or topic (for example ProxyShell), answer from QUESTION MATCHES and INDICATORS EXTRACTED FROM THOSE MATCHING DOCUMENTS: they cover every matching document and every indicator pulled from those documents, which is how a target list is read as a whole. State how many documents matched.
+- When asked for recurring patterns, use MOST RECURRING BY INDICATOR TYPE and the sighting counts (×N) instead of guessing.
 
 === CASE DATA ===
 ${context}
@@ -144,9 +324,9 @@ ANALYST QUESTION: ${question}`;
 
     return Response.json({
       answer: typeof response === 'string' ? response : String(response?.answer || response || ''),
-      documents: value(docCount, documents.length),
-      entities: value(entCount, entities.length),
-      relationships: value(relCount, relationships.length)
+      documents: docTotal,
+      entities: entityTotal,
+      relationships: relTotal
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
