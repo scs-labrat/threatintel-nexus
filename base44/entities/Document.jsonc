@@ -23,6 +23,7 @@
         "xlsx",
         "pptx",
         "txt",
+        "json",
         "image",
         "csv"
       ],

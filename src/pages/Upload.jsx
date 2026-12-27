@@ -160,12 +160,13 @@ export default function UploadPage() {
     if (file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
     if (file.type.startsWith('image/')) return 'image';
     if (file.type === 'text/csv' || file.name.endsWith('.csv')) return 'csv';
+    if (/\.(json|jsonc|json5)$/i.test(file.name)) return 'json';
     return 'txt';
   };
 
   const archiveFileType = (entry) => {
     const ext = entry.path.toLowerCase().split('.').pop();
-    if (['pdf', 'docx', 'doc', 'xlsx', 'pptx'].includes(ext)) return ext;
+    if (['pdf', 'docx', 'doc', 'xlsx', 'pptx', 'json'].includes(ext)) return ext;
     return 'txt';
   };
 
