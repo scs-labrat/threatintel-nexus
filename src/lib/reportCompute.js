@@ -100,6 +100,20 @@ export function buildReport({ documents = [], entities = [], relationships = [],
     )
     .slice(0, 10);
 
+  const allFindings = documents
+    .slice()
+    .sort((a, b) => threatRank(b) - threatRank(a))
+    .flatMap((doc) =>
+      (Array.isArray(doc.key_findings) ? doc.key_findings : [])
+        .filter((finding) => String(finding || "").trim())
+        .map((text) => ({
+          docId: doc.id,
+          docTitle: doc.title,
+          threatLevel: doc.threat_level || "unrated",
+          text: String(text).trim()
+        }))
+    );
+
   const coverage = {
     relationships: relationships.length,
     withEvidence: relationships.filter((rel) => String(rel.evidence || "").trim().length > 0).length,
@@ -132,6 +146,8 @@ export function buildReport({ documents = [], entities = [], relationships = [],
     topDocuments,
     topActors,
     topIndicators,
+    topFindings: allFindings.slice(0, 12),
+    findingsTotal: allFindings.length,
     coverage,
     docEntityCounts
   };

@@ -8,6 +8,7 @@ import { ClipboardList, Database, Download, FileText, Loader2, Network, ShieldCh
 import StatsCard from "@/components/dashboard/StatsCard";
 import DataQualityPanel from "@/components/report/DataQualityPanel";
 import HighThreatDocs from "@/components/report/HighThreatDocs";
+import KeyFindings from "@/components/report/KeyFindings";
 import ThreatActors from "@/components/report/ThreatActors";
 import TypeBreakdown from "@/components/report/TypeBreakdown";
 import IocTable from "@/components/report/IocTable";
@@ -162,6 +163,12 @@ export default function Report() {
                 iconBg="bg-emerald-100"
               />
             </div>
+
+            <KeyFindings
+              findings={report.topFindings}
+              total={report.findingsTotal}
+              documents={documents}
+            />
 
             {partial && (
               <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">

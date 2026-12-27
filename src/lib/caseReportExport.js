@@ -27,6 +27,16 @@ export function buildCaseReportMarkdown({ caseName, report, iocs = [], generated
     "| --- | --- | --- | --- | --- |",
     row([docsByThreat.critical, docsByThreat.high, docsByThreat.medium, docsByThreat.low, docsByThreat.unrated]),
     "",
+    ...(report.topFindings?.length
+      ? [
+          `## Key findings (${report.findingsTotal} recorded, ${report.topFindings.length} listed)`,
+          "",
+          ...report.topFindings.map(
+            (finding) => `- ${finding.text} (${finding.docTitle}, ${finding.threatLevel})`
+          ),
+          ""
+        ]
+      : []),
     "## Entity types",
     "",
     "| Type | Count | Critical | High |",

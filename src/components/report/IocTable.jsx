@@ -45,6 +45,23 @@ export default function IocTable({ entities, documents, label }) {
     return map;
   }, [filtered]);
 
+  const typeCounts = useMemo(() => {
+    const map = {};
+    entities.forEach((entity) => {
+      const key = entity.entity_type || "unknown";
+      map[key] = (map[key] || 0) + 1;
+    });
+    return map;
+  }, [entities]);
+
+  const typeChips = useMemo(
+    () => Object.keys(typeCounts).sort((a, b) => typeCounts[b] - typeCounts[a]),
+    [typeCounts]
+  );
+
+  const toggleType = (type) =>
+    setFilters((prev) => ({ ...prev, type: prev.type === type ? "all" : type }));
+
   const handleExport = (kind) => {
     if (kind === "csv") exportEntitiesCsv(filtered, `${label}-indicators`);
     if (kind === "json") exportEntitiesJson(filtered, `${label}-indicators`);
@@ -59,6 +76,35 @@ export default function IocTable({ entities, documents, label }) {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => setFilters((prev) => ({ ...prev, type: "all" }))}
+          className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+            filters.type === "all"
+              ? "border-blue-600 bg-blue-600 text-white"
+              : "border-slate-200 bg-white text-slate-700 hover:border-blue-300"
+          }`}
+        >
+          All types
+          <span className="ml-1.5 opacity-70">{entities.length}</span>
+        </button>
+
+        {typeChips.map((type) => (
+          <button
+            key={type}
+            onClick={() => toggleType(type)}
+            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+              filters.type === type
+                ? "border-blue-600 bg-blue-600 text-white"
+                : "border-slate-200 bg-white text-slate-700 hover:border-blue-300"
+            }`}
+          >
+            {typeMeta(type).label}
+            <span className="ml-1.5 opacity-70">{typeCounts[type]}</span>
+          </button>
+        ))}
+      </div>
+
       <IocFilterBar
         filters={filters}
         onChange={setFilters}
