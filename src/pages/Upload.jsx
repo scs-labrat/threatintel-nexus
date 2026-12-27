@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -49,6 +49,7 @@ export default function UploadPage() {
   const [batchDonePaths, setBatchDonePaths] = useState(new Set());
   const [runSize, setRunSize] = useState(25);
   const [runSummary, setRunSummary] = useState(null);
+  const stopRef = useRef(false);
 
   const createDocumentMutation = useMutation({
     mutationFn: (docData) => base44.entities.Document.create(docData),
@@ -91,6 +92,16 @@ export default function UploadPage() {
       );
       const existingBatch = (batchPage.items || [])[0] || null;
       const donePaths = new Set(existingBatch?.completed_paths || []);
+
+      // Documents already in this case count as analysed, even when an earlier run stopped before recording them
+      if (caseId) {
+        const existingTitles = await fetchExistingTitles();
+        const archivePrefix = file.name.replace(/\.zip$/i, '');
+        archive.files.forEach((f) => {
+          if (existingTitles.has(`${archivePrefix}/${f.path}`)) donePaths.add(f.path);
+        });
+      }
+
       const remaining = archive.files.filter((f) => !donePaths.has(f.path));
 
       setBatchId(existingBatch?.id || null);
@@ -423,6 +434,11 @@ Return relationships found:`,
     return titles;
   };
 
+  const handleStopArchive = () => {
+    stopRef.current = true;
+    setStatus({ stage: 'extracting', message: 'Stopping after the current file...' });
+  };
+
   const processArchive = async () => {
     if (!zipArchive) return;
 
@@ -434,10 +450,10 @@ Return relationships found:`,
     const pending = zipArchive.files.filter((file) => zipSelected.has(file.path));
     if (pending.length === 0) return;
 
-    const chosen = pending.slice(0, runSize);
     const archiveName = zipArchive.name.replace(/\.zip$/i, '');
     const completedPaths = new Set(batchDonePaths);
 
+    stopRef.current = false;
     setProcessing(true);
     setProgress(0);
     setError(null);
@@ -459,81 +475,104 @@ Return relationships found:`,
         setBatchId(batch.id);
       }
 
-      const documentIds = [];
-      const allEntities = [];
-      const summaries = [];
       const existingTitles = await fetchExistingTitles();
+      const total = pending.length;
+      let position = 0;
+      let analysed = 0;
       let skipped = 0;
+      let failed = 0;
+      let linkedEntities = 0;
+      let cursor = 0;
 
-      for (let i = 0; i < chosen.length; i++) {
-        const entry = chosen[i];
+      while (cursor < total && !stopRef.current) {
+        const chosen = pending.slice(cursor, cursor + runSize);
+        cursor += chosen.length;
 
-        setStatus({
-          stage: 'extracting',
-          message: `File ${i + 1} of ${chosen.length}: ${entry.path}`
-        });
-        setProgress(Math.round((i / chosen.length) * 90));
+        const documentIds = [];
+        const allEntities = [];
+        const summaries = [];
 
-        const documentTitle = `${archiveName}/${entry.path}`;
+        for (const entry of chosen) {
+          if (stopRef.current) break;
 
-        if (existingTitles.has(documentTitle)) {
-          completedPaths.add(entry.path);
-          skipped += 1;
-          continue;
+          setStatus({
+            stage: 'extracting',
+            message: `File ${position + 1} of ${total}: ${entry.path}`
+          });
+          setProgress(Math.round((position / total) * 90));
+
+          const documentTitle = `${archiveName}/${entry.path}`;
+
+          if (existingTitles.has(documentTitle)) {
+            completedPaths.add(entry.path);
+            skipped += 1;
+            position += 1;
+            continue;
+          }
+
+          try {
+            const analysis = await analyzeContent(entry.text, entry.path);
+
+            const document = await withRateLimitRetry(() =>
+              base44.entities.Document.create({
+                case_id: caseId,
+                title: documentTitle,
+                file_type: 'txt',
+                original_language: 'english',
+                event_date: extractEventDate(entry.path, entry.text),
+                summary: analysis.summary,
+                key_findings: analysis.keyFindings,
+                threat_level: analysis.threatLevel,
+                extracted_text: entry.text.slice(0, 40000),
+                processing_status: 'completed',
+                entities_extracted_count: analysis.entities.length,
+                metadata: {
+                  file_size: entry.size,
+                  upload_date: new Date().toISOString(),
+                  row_count: null,
+                  archive: archiveName
+                }
+              })
+            );
+
+            existingTitles.add(documentTitle);
+            const saved = await saveEntities(analysis.entities, document.id, entry.path, caseId);
+
+            documentIds.push(document.id);
+            allEntities.push(...saved);
+            if (analysis.summary) summaries.push(analysis.summary);
+            analysed += 1;
+            completedPaths.add(entry.path);
+
+            await withRateLimitRetry(() =>
+              base44.entities.ImportBatch.update(activeBatchId, {
+                completed_paths: [...completedPaths],
+                last_run_date: new Date().toISOString()
+              })
+            );
+          } catch (fileError) {
+            console.error(`Could not analyse ${entry.path}`, fileError);
+            failed += 1;
+          }
+
+          position += 1;
+          setProgress(Math.round((position / total) * 90));
         }
 
-        const analysis = await analyzeContent(entry.text, entry.path);
+        const uniqueEntities = [...new Map(allEntities.map((entity) => [entity.id, entity])).values()];
 
-        const document = await withRateLimitRetry(() =>
-          base44.entities.Document.create({
-            case_id: caseId,
-            title: documentTitle,
-            file_type: 'txt',
-            original_language: 'english',
-            event_date: extractEventDate(entry.path, entry.text),
-            summary: analysis.summary,
-            key_findings: analysis.keyFindings,
-            threat_level: analysis.threatLevel,
-            extracted_text: entry.text.slice(0, 40000),
-            processing_status: 'completed',
-            entities_extracted_count: analysis.entities.length,
-            metadata: {
-              file_size: entry.size,
-              upload_date: new Date().toISOString(),
-              row_count: null,
-              archive: archiveName
-            }
-          })
-        );
+        if (uniqueEntities.length > 1 && documentIds.length > 0) {
+          setStatus({ stage: 'extracting_relationships', message: 'Linking entities across files...' });
 
-        const saved = await saveEntities(analysis.entities, document.id, entry.path, caseId);
+          const relationships = await extractRelationships(
+            summaries.join('\n').slice(0, 4000),
+            uniqueEntities
+          );
 
-        documentIds.push(document.id);
-        allEntities.push(...saved);
-        if (analysis.summary) summaries.push(analysis.summary);
+          await saveRelationships(relationships, uniqueEntities, documentIds[0], caseId);
+        }
 
-        completedPaths.add(entry.path);
-        await withRateLimitRetry(() =>
-          base44.entities.ImportBatch.update(activeBatchId, {
-            completed_paths: [...completedPaths],
-            last_run_date: new Date().toISOString()
-          })
-        );
-
-        setProgress(Math.round(((i + 1) / chosen.length) * 90));
-      }
-
-      const uniqueEntities = [...new Map(allEntities.map((entity) => [entity.id, entity])).values()];
-
-      if (uniqueEntities.length > 1) {
-        setStatus({ stage: 'extracting_relationships', message: 'Linking entities across files...' });
-
-        const relationships = await extractRelationships(
-          summaries.join('\n').slice(0, 4000),
-          uniqueEntities
-        );
-
-        await saveRelationships(relationships, uniqueEntities, documentIds[0], caseId);
+        linkedEntities += uniqueEntities.length;
       }
 
       const remainingCount = zipArchive.files.filter((file) => !completedPaths.has(file.path)).length;
@@ -548,7 +587,7 @@ Return relationships found:`,
       setBatchDonePaths(new Set(completedPaths));
       setZipSelected((prev) => {
         const next = new Set(prev);
-        chosen.forEach((file) => next.delete(file.path));
+        completedPaths.forEach((path) => next.delete(path));
         return next;
       });
 
@@ -568,9 +607,12 @@ Return relationships found:`,
       } else {
         setProgress(0);
         setProcessing(false);
-        setStatus({ stage: 'completed', message: 'Run finished' });
+        setStatus({ stage: 'completed', message: stopRef.current ? 'Run stopped' : 'Run finished' });
         setRunSummary(
-          `This run analysed ${chosen.length - skipped} ${chosen.length - skipped === 1 ? 'file' : 'files'}${skipped > 0 ? ` (${skipped} already imported and skipped)` : ''} and linked ${allEntities.length} entities. ${remainingCount} of ${zipArchive.files.length} files still to go.`
+          `${stopRef.current ? 'Stopped. Analysed' : 'Analysed'} ${analysed} ${analysed === 1 ? 'file' : 'files'}` +
+          `${skipped > 0 ? `, skipped ${skipped} already imported` : ''}` +
+          `${failed > 0 ? `, ${failed} could not be analysed and will be retried` : ''}` +
+          `, linked ${linkedEntities} entities. ${remainingCount} of ${zipArchive.files.length} files still to go.`
         );
       }
     } catch (err) {
@@ -675,6 +717,14 @@ Return relationships found:`,
             status={status}
             error={error}
           />
+        )}
+
+        {processing && isZip && (
+          <div className="mt-4 flex justify-center">
+            <Button variant="outline" onClick={handleStopArchive}>
+              Stop after current file
+            </Button>
+          </div>
         )}
 
         {/* Info Card */}

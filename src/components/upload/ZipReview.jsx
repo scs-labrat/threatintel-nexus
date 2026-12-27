@@ -28,7 +28,6 @@ export default function ZipReview({
 }) {
   const selectedCount = archive.files.filter((file) => selected.has(file.path)).length;
   const allSelected = selectedCount === archive.files.length;
-  const runCount = Math.min(runSize, selectedCount);
 
   return (
     <Card className="border-none shadow-lg">
@@ -112,7 +111,7 @@ export default function ZipReview({
 
         <div className="p-4 border-t border-slate-100 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm text-slate-600">Files per run</span>
+            <span className="text-sm text-slate-600">Files per batch</span>
             <Select value={String(runSize)} onValueChange={(value) => onRunSizeChange(Number(value))}>
               <SelectTrigger className="w-24 h-9">
                 <SelectValue />
@@ -133,12 +132,12 @@ export default function ZipReview({
             className="w-full bg-blue-600 hover:bg-blue-700 h-11"
           >
             <Play className="w-4 h-4 mr-2" />
-            Analyse next {runCount} {runCount === 1 ? "file" : "files"}
+            Analyse {selectedCount} {selectedCount === 1 ? "file" : "files"}
           </Button>
 
           <p className="text-xs text-slate-500 text-center">
-            Each run saves its progress. To continue later, select the same ZIP again and the files already
-            analysed are skipped.
+            This runs through every selected file and saves progress after each one, so you can stop at any
+            time. Selecting the same ZIP again picks up where you left off.
           </p>
         </div>
       </CardContent>
