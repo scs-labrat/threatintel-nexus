@@ -9,6 +9,7 @@ import EntityList from "@/components/entities/EntityList";
 import EntityDetail from "@/components/entities/EntityDetail";
 import SavedSearches from "@/components/entities/SavedSearches";
 import { exportEntitiesCsv, exportEntitiesStix } from "@/lib/exporters";
+import { fetchAllPages } from "@/lib/query";
 import { useCase } from "@/lib/CaseContext";
 
 const EMPTY_FILTERS = { search: "", type: "all", severity: "all", role: "all", verified: "all" };
@@ -102,16 +103,19 @@ export default function EntitiesPage() {
 
   const exportCurrent = async (format) => {
     setExporting(true);
-    const page = await base44.entities.ThreatEntity.filter(buildQuery(filters), {
-      sort: "-occurrence_count",
-      limit: 500
-    });
-    const items = page.items || [];
 
-    if (format === "stix") exportEntitiesStix(items);
-    else exportEntitiesCsv(items);
+    try {
+      const items = await fetchAllPages(
+        (query, options) => base44.entities.ThreatEntity.filter(query, options),
+        buildQuery(filters),
+        { sort: "-occurrence_count" }
+      );
 
-    setExporting(false);
+      if (format === "stix") exportEntitiesStix(items);
+      else exportEntitiesCsv(items);
+    } finally {
+      setExporting(false);
+    }
   };
 
   const applySaved = (savedFilters) => {

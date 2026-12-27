@@ -54,7 +54,19 @@ export default async function (req) {
     const entities = value(entitiesRes, { items: [] }).items || [];
     const relationships = value(relsRes, { items: [] }).items || [];
 
+    // Relationship endpoints are resolved by id so no link is reported as "unknown".
+    const endpointIds = Array.from(
+      new Set(relationships.flatMap((rel) => [rel.source_entity_id, rel.target_entity_id]).filter(Boolean))
+    );
+    const endpointEntities = [];
+    for (let i = 0; i < endpointIds.length; i += 200) {
+      const chunk = endpointIds.slice(i, i + 200);
+      const page = await base44.entities.ThreatEntity.filter({ id: { $in: chunk } }, { limit: 500 });
+      endpointEntities.push(...(page.items || []));
+    }
+
     const byId = new Map(entities.map((entity) => [entity.id, entity]));
+    endpointEntities.forEach((entity) => byId.set(entity.id, entity));
 
     const docLines = documents
       .map(
@@ -84,6 +96,10 @@ export default async function (req) {
       })
       .join('\n');
 
+    const docTotal = value(docCount, documents.length);
+    const entityTotal = value(entCount, entities.length);
+    const relTotal = value(relCount, relationships.length);
+
     const context = [
       `CASE: ${caseRecord?.name || 'Unnamed case'}${caseRecord?.description ? ` — ${clean(caseRecord.description, 400)}` : ''}`,
       `TOTALS: ${value(docCount, documents.length)} documents, ${value(entCount, entities.length)} indicators, ${value(
@@ -94,13 +110,13 @@ export default async function (req) {
       `SEVERITIES: ${rowsToLine(value(sevAgg, {}).rows, 'severity') || 'none'}`,
       `RELATIONSHIP TYPES: ${rowsToLine(value(relAgg, {}).rows, 'relationship_type') || 'none'}`,
       '',
-      `DOCUMENTS (showing ${documents.length} most recent):`,
+      `DOCUMENTS (showing ${documents.length} of ${docTotal} in the case):`,
       docLines || 'none',
       '',
-      `INDICATORS (showing ${entities.length} most frequently seen):`,
+      `INDICATORS (showing ${entities.length} of ${entityTotal} in the case, most frequently seen first):`,
       entityLines || 'none',
       '',
-      `RELATIONSHIPS (showing ${relationships.length} most recent):`,
+      `RELATIONSHIPS (showing ${relationships.length} of ${relTotal} in the case, every endpoint named):`,
       relLines || 'none'
     ].join('\n');
 
@@ -115,7 +131,8 @@ Answer the analyst's question using ONLY the data below. Follow these rules:
 - Structure the answer in short markdown paragraphs or bullet lists. No preamble, no restating the question.
 - When the data does not contain the answer, say so plainly and suggest what to import or filter.
 - Never invent indicators, document names or numbers.
-- If the question needs a count, compute it from the lists shown; state that it covers the portion shown when the list is a sample.
+- If the question needs a count, compute it from the lists shown and always pair it with the case total from the TOTALS line, for example "12 of 7,204 email indicators shown here".
+- Every list is a labelled sample of a larger set; never present a sample as the complete set, and never say a value or link is missing when the list is simply truncated.
 
 === CASE DATA ===
 ${context}

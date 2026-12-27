@@ -128,8 +128,18 @@ const DOMAIN_PATTERN = /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/i;
 const URL_PATTERN = /^https?:\/\//i;
 const CVE_PATTERN = /^cve-\d{4}-\d+$/i;
 
+// Name-like entities are written inconsistently ("Charming Kitten" / "CharmingKitten"),
+// so their dedup key ignores spacing and punctuation. Addresses and hashes keep theirs.
+const NAME_TYPES = new Set(["threat_actor", "malware", "tool", "technique", "data_category"]);
+
 export function normalizeValue(value) {
   return String(value || "").trim().toLowerCase();
+}
+
+export function normalizeForType(entityType, value) {
+  const base = normalizeValue(value);
+  if (!NAME_TYPES.has(entityType)) return base;
+  return base.replace(/[^a-z0-9\u0600-\u06FF]/g, "");
 }
 
 function guessTypeFromValue(value) {
@@ -269,7 +279,7 @@ export function normalizeEntity(raw, documentId, sourceTitle) {
   return {
     entity_type: entityType,
     value,
-    normalized_value: normalizeValue(value),
+    normalized_value: normalizeForType(entityType, value),
     confidence_score: calibrateConfidence(entityType, 1, false),
     severity: normalizeSeverity(raw.severity || raw.metadata?.severity),
     role: inferRole(entityType, value, sourceTitle),

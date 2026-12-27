@@ -24,17 +24,28 @@ export function entitiesToCsv(entities) {
     "severity",
     "role",
     "occurrence_count",
+    "source_document_count",
+    "source_document_ids",
     "confidence_score",
     "first_seen",
     "last_seen",
     "verified"
   ];
 
-  const rows = entities.map((e) =>
-    columns
-      .map((key) => csvCell(key === "occurrence_count" ? e.occurrence_count || 1 : e[key]))
-      .join(",")
-  );
+  const rows = entities.map((e) => {
+    const documents = Array.from(
+      new Set([...(e.source_document_ids || []), e.source_document_id].filter(Boolean))
+    );
+
+    return columns
+      .map((key) => {
+        if (key === "occurrence_count") return csvCell(e.occurrence_count || 1);
+        if (key === "source_document_count") return csvCell(documents.length);
+        if (key === "source_document_ids") return csvCell(documents.join("; "));
+        return csvCell(e[key]);
+      })
+      .join(",");
+  });
 
   return [columns.join(","), ...rows].join("\n");
 }
