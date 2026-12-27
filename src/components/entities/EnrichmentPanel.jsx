@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { format } from "date-fns";
-import { providersForType } from "@/lib/enrichmentProviders";
+import { providersForType, worstVerdict, VERDICT_STYLES } from "@/lib/enrichmentProviders";
 import { typeMeta } from "@/lib/entityTaxonomy";
 import EnrichmentProviderRow from "@/components/entities/EnrichmentProviderRow";
 
@@ -21,6 +21,10 @@ export default function EnrichmentPanel({ entity, onChanged }) {
 
   const providers = providersForType(entity.entity_type);
   const hasResults = Object.keys(enrichment || {}).length > 0;
+  const verdict = worstVerdict(enrichment);
+  const verdictStyle = verdict ? VERDICT_STYLES[verdict] : null;
+  const answered = providers.filter((id) => enrichment?.[id]?.status === "ok").length;
+  const failedCount = providers.filter((id) => enrichment?.[id]?.status === "error").length;
 
   const run = async () => {
     setRunning(true);
@@ -56,9 +60,23 @@ export default function EnrichmentPanel({ entity, onChanged }) {
           ) : (
             <RefreshCw className="w-3.5 h-3.5 mr-1" />
           )}
-          {running ? "Checking" : hasResults ? "Re-run lookups" : "Run lookups"}
+          {running ? "Checking" : hasResults ? "Re-run lookups" : "Fetch live data"}
         </Button>
       </div>
+
+      {hasResults && (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          {verdictStyle && (
+            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${verdictStyle.badge}`}>
+              {verdictStyle.label}
+            </span>
+          )}
+          <span className="text-xs text-slate-500">
+            {answered} of {providers.length} sources returned data
+            {failedCount > 0 && `, ${failedCount} failed`}
+          </span>
+        </div>
+      )}
 
       {providers.length === 0 ? (
         <p className="text-sm text-slate-500">
