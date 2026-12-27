@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { entityColor, relationshipColor, severityRank } from "@/lib/graphCompute";
+import { useTheme } from "@/lib/ThemeContext";
 
 const MAX_NODES = 34;
 
@@ -14,6 +15,8 @@ export default function EgoGraphCanvas({ focus, connections, onPivot, zoom = 1, 
   const nodesRef = useRef([]);
   const [width, setWidth] = useState(0);
   const [hoverId, setHoverId] = useState(null);
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
 
   const visible = useMemo(() => {
     return connections
@@ -97,11 +100,11 @@ export default function EgoGraphCanvas({ focus, connections, onPivot, zoom = 1, 
     ctx.arc(cx, cy, 13, 0, Math.PI * 2);
     ctx.fill();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = "#0f172a";
+    ctx.strokeStyle = isDark ? "#0b1220" : "#0f172a";
     ctx.stroke();
 
     ctx.textAlign = "center";
-    ctx.fillStyle = "#0f172a";
+    ctx.fillStyle = isDark ? "#e2e8f0" : "#0f172a";
     ctx.font = "600 12px ui-sans-serif, system-ui, sans-serif";
     ctx.fillText(truncate(focus.value, 34), cx, cy - 22);
 
@@ -114,15 +117,15 @@ export default function EgoGraphCanvas({ focus, connections, onPivot, zoom = 1, 
 
       if (isHover) {
         ctx.lineWidth = 2;
-        ctx.strokeStyle = "#0f172a";
+        ctx.strokeStyle = isDark ? "#0b1220" : "#0f172a";
         ctx.stroke();
       }
 
-      ctx.fillStyle = "#334155";
+      ctx.fillStyle = isDark ? "#cbd5e1" : "#334155";
       ctx.font = `${isHover ? "600 " : ""}11px ui-sans-serif, system-ui, sans-serif`;
       ctx.fillText(truncate(node.entity.value, isHover ? 44 : 24), node.x, node.y + (node.y > cy ? 19 : -13));
     });
-  }, [focus, visible, width, height, zoom, hoverId]);
+  }, [focus, visible, width, height, zoom, hoverId, isDark]);
 
   useEffect(() => {
     draw();

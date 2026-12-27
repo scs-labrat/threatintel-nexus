@@ -11,6 +11,7 @@ import { buildGraphIndex, neighborsOf, rankCandidates } from "@/lib/graphCompute
 import EntitySearchBox from "@/components/graph/EntitySearchBox";
 import GraphPresets from "@/components/graph/GraphPresets";
 import FocusSummary from "@/components/graph/FocusSummary";
+import PivotTrail from "@/components/graph/PivotTrail";
 import EgoGraphCanvas from "@/components/graph/EgoGraphCanvas";
 import ConnectionList from "@/components/graph/ConnectionList";
 
@@ -19,6 +20,7 @@ export default function GraphPage() {
   const caseId = activeCase?.id || "none";
 
   const [focus, setFocus] = useState(null);
+  const [trail, setTrail] = useState([]);
   const [zoom, setZoom] = useState(1);
 
   const { data: relationships = [], isLoading: relsLoading } = useQuery({
@@ -81,6 +83,38 @@ export default function GraphPage() {
     setZoom(1);
   }, [focused?.id]);
 
+  // Pivoting keeps the current indicator in the path, so the route taken stays visible.
+  const pivotTo = (entity) => {
+    if (!entity) return;
+    if (focused && focused.id === entity.id) return;
+
+    setTrail((previous) => {
+      const revisited = previous.findIndex((item) => item.id === entity.id);
+      if (revisited >= 0) return previous.slice(0, revisited);
+      return focused ? [...previous, focused] : previous;
+    });
+    setFocus(entity);
+  };
+
+  const startAt = (entity) => {
+    if (!entity) return;
+    setTrail([]);
+    setFocus(entity);
+  };
+
+  const goBack = () => {
+    if (trail.length === 0) return;
+    setFocus(trail[trail.length - 1]);
+    setTrail(trail.slice(0, -1));
+  };
+
+  const jumpTo = (position) => {
+    const target = trail[position];
+    if (!target) return;
+    setFocus(target);
+    setTrail(trail.slice(0, position));
+  };
+
   const loading = relsLoading || (endpointIds.length > 0 && entitiesLoading);
 
   return (
@@ -107,7 +141,7 @@ export default function GraphPage() {
                 {caseId === "none" ? (
                   <p className="text-sm text-slate-500">Select a case to explore its graph.</p>
                 ) : (
-                  <EntitySearchBox caseId={caseId} onSelect={setFocus} />
+                  <EntitySearchBox caseId={caseId} onSelect={startAt} />
                 )}
               </CardContent>
             </Card>
@@ -120,7 +154,7 @@ export default function GraphPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <GraphPresets index={index} actors={actors} caseId={caseId} onFocus={setFocus} />
+                <GraphPresets index={index} actors={actors} caseId={caseId} onFocus={startAt} />
               </CardContent>
             </Card>
           </div>
@@ -150,6 +184,14 @@ export default function GraphPage() {
               </Card>
             ) : (
               <>
+                <PivotTrail
+                  trail={trail}
+                  focus={focused}
+                  onBack={goBack}
+                  onJump={jumpTo}
+                  onClear={() => setTrail([])}
+                />
+
                 <FocusSummary entity={focused} connectionCount={connections.length} />
 
                 <Card className="border-none shadow-lg">
@@ -174,7 +216,7 @@ export default function GraphPage() {
                       <EgoGraphCanvas
                         focus={focused}
                         connections={connections}
-                        onPivot={setFocus}
+                        onPivot={pivotTo}
                         zoom={zoom}
                       />
                     )}
@@ -184,7 +226,7 @@ export default function GraphPage() {
                 <ConnectionList
                   connections={connections}
                   index={index}
-                  onPivot={setFocus}
+                  onPivot={pivotTo}
                 />
               </>
             )}
