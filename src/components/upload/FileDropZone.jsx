@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { Card } from "@/components/ui/card";
-import { Upload, FileText, Image as ImageIcon, Table, Archive, Code } from "lucide-react";
+import { Upload, FileText, Image as ImageIcon, Table, Archive, Code, Database } from "lucide-react";
 
 export default function FileDropZone({ onFileSelect }) {
   const [dragActive, setDragActive] = useState(false);
@@ -74,6 +74,10 @@ export default function FileDropZone({ onFileSelect }) {
               <span>JSON, XML, YAML, MD, LOG, HTML</span>
             </div>
             <div className="flex items-center gap-2 text-sm text-slate-500">
+              <Database className="w-4 h-4" />
+              <span>SQL, DB, SQLite, MDB, ACCDB, DBF</span>
+            </div>
+            <div className="flex items-center gap-2 text-sm text-slate-500">
               <Table className="w-4 h-4" />
               <span>CSV</span>
             </div>
@@ -90,7 +94,7 @@ export default function FileDropZone({ onFileSelect }) {
         <input
           type="file"
           className="hidden"
-          accept=".pdf,.docx,.txt,.json,.jsonc,.xml,.yaml,.yml,.md,.markdown,.log,.html,.htm,.csv,.jpg,.jpeg,.png,.tiff,.zip"
+          accept=".pdf,.docx,.txt,.json,.jsonc,.xml,.yaml,.yml,.md,.markdown,.log,.html,.htm,.csv,.sql,.db,.sqlite,.sqlite3,.mdb,.accdb,.dbf,.bson,.parquet,.cql,.ddl,.jpg,.jpeg,.png,.tiff,.zip"
           onChange={handleChange}
         />
       </label>

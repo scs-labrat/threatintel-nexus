@@ -160,13 +160,15 @@ export default function UploadPage() {
     if (file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
     if (file.type.startsWith('image/')) return 'image';
     if (file.type === 'text/csv' || file.name.endsWith('.csv')) return 'csv';
+    if (/\.(sql|cql|ddl|psql)$/i.test(file.name)) return 'sql';
+    if (/\.(db|sqlite|sqlite3|mdb|accdb|dbf|bson|parquet)$/i.test(file.name)) return 'database';
     if (/\.(json|jsonc|json5)$/i.test(file.name)) return 'json';
     return 'txt';
   };
 
   const archiveFileType = (entry) => {
     const ext = entry.path.toLowerCase().split('.').pop();
-    if (['pdf', 'docx', 'doc', 'xlsx', 'pptx', 'json'].includes(ext)) return ext;
+    if (['pdf', 'docx', 'doc', 'xlsx', 'pptx', 'json', 'sql'].includes(ext)) return ext;
     return 'txt';
   };
 
@@ -233,9 +235,12 @@ export default function UploadPage() {
         // Extract text (OCR for images/PDFs)
         setStatus({ stage: 'extracting', message: 'Extracting text from document...' });
         
-        if (fileType === 'image' || fileType === 'pdf') {
+        if (fileType === 'image' || fileType === 'pdf' || fileType === 'database') {
           const extractResult = await base44.integrations.Core.InvokeLLM({
-            prompt: 'Extract all text from this document. Return only the extracted text without any additional commentary.',
+            prompt:
+              fileType === 'database'
+                ? 'Extract the contents of this database file: table and collection names, columns, and all stored rows, including any usernames, emails, hashes, IPs or other indicators. Return only the extracted text without any additional commentary.'
+                : 'Extract all text from this document. Return only the extracted text without any additional commentary.',
             file_urls: [file_url]
           });
           extractedText = extractResult;
@@ -782,7 +787,7 @@ Return relationships found:`,
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">2</span>
-                  <span><strong>Text Extraction:</strong> OCR will extract text from PDFs and images, CSV will be parsed, and a repository ZIP is unpacked into its source, config and documentation files, including any PDF, Word, Excel or PowerPoint documents inside it</span>
+                  <span><strong>Text Extraction:</strong> OCR will extract text from PDFs and images, CSV will be parsed, SQL scripts and database files (DB, SQLite, MDB, ACCDB, DBF) are read for tables and records, and a repository ZIP is unpacked into its source, config and documentation files, including any PDF, Word, Excel or PowerPoint documents inside it</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">3</span>

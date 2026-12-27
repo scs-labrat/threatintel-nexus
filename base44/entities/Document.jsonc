@@ -25,7 +25,9 @@
         "txt",
         "json",
         "image",
-        "csv"
+        "csv",
+        "sql",
+        "database"
       ],
       "description": "Type of uploaded file"
     },
