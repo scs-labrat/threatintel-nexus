@@ -19,6 +19,9 @@
       "enum": [
         "pdf",
         "docx",
+        "doc",
+        "xlsx",
+        "pptx",
         "txt",
         "image",
         "csv"

@@ -26,9 +26,37 @@ const SKIP_DIRECTORIES = [
   ".idea", ".vscode", ".terraform", "pods", "deriveddata"
 ];
 
+const DOC_EXTENSIONS = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  doc: "application/msword",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+};
+
 const MAX_FILES = 1000;
 const MAX_FILE_BYTES = 300 * 1024;
 const MAX_TOTAL_BYTES = 30 * 1024 * 1024;
+const MAX_DOCUMENTS = 15;
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+
+function extensionOf(path) {
+  const base = path.toLowerCase().split("/").pop() || "";
+  const dot = base.lastIndexOf(".");
+  return dot === -1 ? "" : base.slice(dot + 1);
+}
+
+function isDocumentPath(path) {
+  return Object.hasOwn(DOC_EXTENSIONS, extensionOf(path));
+}
+
+function mimeFor(path) {
+  return DOC_EXTENSIONS[extensionOf(path)] || "application/octet-stream";
+}
+
+function maxBytesFor(path) {
+  return isDocumentPath(path) ? MAX_DOCUMENT_BYTES : MAX_FILE_BYTES;
+}
 
 function isWantedPath(path) {
   const lower = path.toLowerCase();
@@ -41,7 +69,8 @@ function isWantedPath(path) {
   const dot = base.lastIndexOf(".");
   if (dot === -1) return EXTENSIONLESS_FILES.has(base);
 
-  return TEXT_EXTENSIONS.has(base.slice(dot + 1));
+  const ext = base.slice(dot + 1);
+  return TEXT_EXTENSIONS.has(ext) || isDocumentPath(base);
 }
 
 async function inflateRaw(raw) {
@@ -98,24 +127,25 @@ export async function readZipArchive(file, onProgress) {
     pointer += 46 + nameLength + extraLength + commentLength;
   }
 
-  const candidates = entries.filter(
+  const wanted = entries.filter(
     (entry) =>
       !entry.name.endsWith("/") &&
       isWantedPath(entry.name) &&
       entry.uncompressedSize > 0 &&
-      entry.uncompressedSize <= MAX_FILE_BYTES
+      entry.uncompressedSize <= maxBytesFor(entry.name)
   );
 
-  const truncated = candidates.length > MAX_FILES;
-  const chosen = candidates.slice(0, MAX_FILES);
+  const textCandidates = wanted.filter((entry) => !isDocumentPath(entry.name));
+  const documentCandidates = wanted.filter((entry) => isDocumentPath(entry.name));
+
+  const truncated = textCandidates.length > MAX_FILES || documentCandidates.length > MAX_DOCUMENTS;
+  const chosen = [...textCandidates.slice(0, MAX_FILES), ...documentCandidates.slice(0, MAX_DOCUMENTS)];
 
   const files = [];
   let totalBytes = 0;
 
   for (let i = 0; i < chosen.length; i++) {
     const entry = chosen[i];
-
-    if (totalBytes >= MAX_TOTAL_BYTES) break;
 
     if (onProgress) onProgress({ current: i + 1, total: chosen.length, label: entry.name });
 
@@ -136,11 +166,20 @@ export async function readZipArchive(file, onProgress) {
       continue;
     }
 
+    const size = entry.uncompressedSize || data.length;
+
+    if (isDocumentPath(entry.name)) {
+      files.push({ path: entry.name, size, kind: "document", mime: mimeFor(entry.name), bytes: data });
+      continue;
+    }
+
+    if (totalBytes >= MAX_TOTAL_BYTES) continue;
+
     const text = decoder.decode(data);
     if (!text.trim()) continue;
 
     totalBytes += data.length;
-    files.push({ path: entry.name, size: entry.uncompressedSize || data.length, text });
+    files.push({ path: entry.name, size, kind: "text", text });
   }
 
   files.sort((a, b) => a.path.localeCompare(b.path));

@@ -27,6 +27,7 @@ import ProcessingStatus from "../components/upload/ProcessingStatus";
 import ZipReview from "../components/upload/ZipReview";
 import { readZipArchive } from "@/lib/zipReader";
 import { analyzeContent, saveEntities, extractRelationships, saveRelationships } from "@/lib/intelPipeline";
+import { extractDocumentText } from "@/lib/documentText";
 import { withRateLimitRetry } from "@/lib/rateLimit";
 import { extractEventDate } from "@/lib/eventDate";
 import { asItems } from "@/lib/query";
@@ -83,7 +84,7 @@ export default function UploadPage() {
       });
 
       if (archive.files.length === 0) {
-        throw new Error('No readable source, config or text files were found in this archive.');
+        throw new Error('No readable source, config, text or document files were found in this archive.');
       }
 
       const batchPage = await base44.entities.ImportBatch.filter(
@@ -161,6 +162,12 @@ export default function UploadPage() {
     if (file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
     if (file.type.startsWith('image/')) return 'image';
     if (file.type === 'text/csv' || file.name.endsWith('.csv')) return 'csv';
+    return 'txt';
+  };
+
+  const archiveFileType = (entry) => {
+    const ext = entry.path.toLowerCase().split('.').pop();
+    if (['pdf', 'docx', 'doc', 'xlsx', 'pptx'].includes(ext)) return ext;
     return 'txt';
   };
 
@@ -511,19 +518,30 @@ Return relationships found:`,
           }
 
           try {
-            const analysis = await analyzeContent(entry.text, entry.path);
+            let text = entry.text;
+
+            if (entry.kind === 'document') {
+              setStatus({
+                stage: 'extracting',
+                message: `File ${position + 1} of ${total}: extracting text from ${entry.path}`
+              });
+              text = await extractDocumentText(entry);
+              if (!text.trim()) throw new Error('No text could be extracted from this document');
+            }
+
+            const analysis = await analyzeContent(text, entry.path);
 
             const document = await withRateLimitRetry(() =>
               base44.entities.Document.create({
                 case_id: caseId,
                 title: documentTitle,
-                file_type: 'txt',
+                file_type: archiveFileType(entry),
                 original_language: 'english',
-                event_date: extractEventDate(entry.path, entry.text),
+                event_date: extractEventDate(entry.path, text),
                 summary: analysis.summary,
                 key_findings: analysis.keyFindings,
                 threat_level: analysis.threatLevel,
-                extracted_text: entry.text.slice(0, 40000),
+                extracted_text: text.slice(0, 40000),
                 processing_status: 'completed',
                 entities_extracted_count: analysis.entities.length,
                 metadata: {
@@ -744,7 +762,7 @@ Return relationships found:`,
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">2</span>
-                  <span><strong>Text Extraction:</strong> OCR will extract text from PDFs and images, CSV will be parsed, and a repository ZIP is unpacked into its source, config and documentation files</span>
+                  <span><strong>Text Extraction:</strong> OCR will extract text from PDFs and images, CSV will be parsed, and a repository ZIP is unpacked into its source, config and documentation files, including any PDF, Word, Excel or PowerPoint documents inside it</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">3</span>
