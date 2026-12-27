@@ -10,7 +10,8 @@ import {
   Shield,
   Activity,
   Brain,
-  Briefcase
+  Briefcase,
+  ClipboardList
 } from "lucide-react";
 import CaseSwitcher from "@/components/cases/CaseSwitcher";
 import {
@@ -62,6 +63,11 @@ const navigationItems = [
     title: "Correlation Analysis",
     url: createPageUrl("Analysis"),
     icon: Brain,
+  },
+  {
+    title: "Case Report",
+    url: createPageUrl("Report"),
+    icon: ClipboardList,
   },
 ];
 

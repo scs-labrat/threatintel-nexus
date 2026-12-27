@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { FileText, Database, Network, Activity, Shield, Upload, CheckCircle2 } from "lucide-react";
+import { FileText, Database, Network, Activity, Shield, Upload, CheckCircle2, ClipboardList } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
@@ -175,6 +175,12 @@ export default function Dashboard() {
                   <Button variant="outline" className="w-full justify-start">
                     <CheckCircle2 className="w-4 h-4 mr-2" />
                     Correlation Analysis
+                  </Button>
+                </Link>
+                <Link to={createPageUrl("Report")} className="block">
+                  <Button variant="outline" className="w-full justify-start">
+                    <ClipboardList className="w-4 h-4 mr-2" />
+                    Case Report
                   </Button>
                 </Link>
               </CardContent>

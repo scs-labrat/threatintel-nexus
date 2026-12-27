@@ -12,6 +12,7 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import Entities from '@/pages/Entities';
 import Cases from '@/pages/Cases';
+import Report from '@/pages/Report';
 import { CaseProvider } from '@/lib/CaseContext';
 
 const { Pages, Layout, mainPage } = pagesConfig;
@@ -58,6 +59,7 @@ const AuthenticatedApp = () => {
           ))}
           <Route path="/entities" element={<Entities />} />
           <Route path="/cases" element={<Cases />} />
+          <Route path="/report" element={<Report />} />
           <Route path="*" element={<PageNotFound />} />
         </Routes>
       </LayoutWrapper>

@@ -1,6 +1,6 @@
 import { ENTITY_TYPES } from "@/lib/entityTaxonomy";
 
-function triggerDownload(filename, content, mime) {
+export function triggerDownload(filename, content, mime) {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
