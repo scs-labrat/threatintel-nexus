@@ -18,6 +18,8 @@ const STOP_WORDS = new Set([
   'documents', 'indicator', 'indicators', 'does', 'have', 'has', 'about', 'any', 'there', 'be', 'can', 'you', 'tell',
   'between', 'across', 'more', 'most', 'top', 'not', 'but', 'or', 'do', 'it', 'at', 'by', 'an', 'as', 'so', 'than',
   'them', 'their', 'then', 'also', 'into', 'over', 'out', 'we', 'our', 'should', 'would', 'could', 'each', 'every',
+  'summarise', 'summarize', 'summary', 'important', 'finding', 'findings', 'highest', 'key', 'main', 'overview',
+  'recurring', 'pattern', 'patterns', 'connected', 'shared', 'linked', 'identified', 'campaign', 'campaigns',
   'url', 'urls', 'ip', 'ips', 'hostname', 'hostnames', 'domain', 'domains', 'email', 'emails', 'value', 'values'
 ]);
 
@@ -131,7 +133,7 @@ export default async function (req) {
       }
     });
 
-    const matchedDocList = [...matchedDocs.values()].slice(0, 60);
+    const matchedDocList = [...matchedDocs.values()].slice(0, 120);
     const matchedDocIds = [...matchedDocs.keys()].slice(0, 200);
     const extraEntities = [...matchedEntities.values()].filter((entity) => !byId.has(entity.id)).slice(0, 120);
 
@@ -173,13 +175,32 @@ export default async function (req) {
       targetByType.get(entity.entity_type).push(entity);
     });
 
+    // Infrastructure types are listed first and in full, so the smaller target lists
+    // (URLs, hostnames, IPs) are never crowded out by a large mailbox bucket.
+    let remainingValues = 450;
     const targetLines = [...targetByType.entries()]
-      .sort((a, b) => b[1].length - a[1].length)
+      .sort((a, b) => a[1].length - b[1].length)
       .map(([type, list]) => {
-        const shown = list.slice(0, 40).map((entity) => clean(entity.value, 80)).join(', ');
-        const rest = list.length > 40 ? `, …${list.length - 40} more of this type` : '';
-        return `- ${type} (${list.length} from these documents): ${shown}${rest}`;
+        const budget = Math.max(0, Math.min(120, remainingValues));
+        const shownCount = Math.min(list.length, budget);
+        remainingValues -= shownCount;
+        const shown = list.slice(0, shownCount).map((entity) => clean(entity.value, 80)).join(', ');
+        const rest = list.length > shownCount ? `, …${list.length - shownCount} more of this type not listed` : '';
+        return `- ${type} (${list.length} from these documents, ${shownCount} listed): ${shown}${rest}`;
       })
+      .join('\n');
+
+    // Sightings recorded in more than one document are the cross-list recurrence signal.
+    const recurringTargets = targetEntities
+      .filter((entity) => (entity.occurrence_count || 1) > 1 || (entity.source_document_ids || []).length > 1)
+      .sort((a, b) => (b.occurrence_count || 1) - (a.occurrence_count || 1))
+      .slice(0, 60)
+      .map(
+        (entity) =>
+          `- [${entity.entity_type}] ${clean(entity.value, 90)} | sightings: ${entity.occurrence_count || 1} | in ${
+            (entity.source_document_ids || []).length || 1
+          } document(s)`
+      )
       .join('\n');
 
     // Recurrence per indicator type, computed over the whole case rather than a flat sample.
@@ -293,7 +314,10 @@ export default async function (req) {
             matchEntityLines || 'none',
             '',
             `INDICATORS EXTRACTED FROM THOSE MATCHING DOCUMENTS (${targetEntities.length} total, grouped by type):`,
-            targetLines || 'none'
+            targetLines || 'none',
+            '',
+            'TARGETS RECORDED IN MORE THAN ONE DOCUMENT (recurrence across the matching documents):',
+            recurringTargets || 'none'
           ]
         : [])
     ].join('\n');
@@ -312,7 +336,7 @@ Answer the analyst's question using ONLY the data below. Follow these rules:
 - If the question needs a count, compute it from the lists shown and always pair it with the case total from the TOTALS line, for example "12 of 7,204 email indicators".
 - Sections marked "sample" are truncated, so never say a value or link is missing because it is absent from one; sections marked "complete" or "every" cover the whole set.
 - When the analyst names a campaign, actor, tool, malware or topic (for example ProxyShell), answer from QUESTION MATCHES and INDICATORS EXTRACTED FROM THOSE MATCHING DOCUMENTS: they cover every matching document and every indicator pulled from those documents, which is how a target list is read as a whole. State how many documents matched.
-- When asked for recurring patterns, use MOST RECURRING BY INDICATOR TYPE and the sighting counts (×N) instead of guessing.
+- When asked for recurring patterns, use MOST RECURRING BY INDICATOR TYPE, TARGETS RECORDED IN MORE THAN ONE DOCUMENT and the sighting counts (×N) instead of guessing.
 
 === CASE DATA ===
 ${context}

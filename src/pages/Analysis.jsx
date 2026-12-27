@@ -47,6 +47,30 @@ export default function AnalysisPage() {
 
   const patterns = useMemo(() => buildPatterns(entities), [entities]);
 
+  // Recurrence over every indicator in the case, so campaigns are not read from the
+  // frequency sample alone.
+  const recurrenceDigest = useMemo(() => {
+    const byType = new Map();
+    entities.forEach((entity) => {
+      if (!byType.has(entity.entity_type)) byType.set(entity.entity_type, []);
+      byType.get(entity.entity_type).push(entity);
+    });
+
+    return [...byType.entries()]
+      .sort((a, b) => b[1].length - a[1].length)
+      .slice(0, 8)
+      .map(([type, list]) => {
+        const top = list
+          .slice()
+          .sort((a, b) => (b.occurrence_count || 1) - (a.occurrence_count || 1))
+          .slice(0, 15)
+          .map((entity) => `${entity.value}${(entity.occurrence_count || 1) > 1 ? ` ×${entity.occurrence_count}` : ""}`)
+          .join(", ");
+        return `- ${type} (${list.length} in the case, highest sighting first): ${top}`;
+      })
+      .join("\n");
+  }, [entities]);
+
   const analyzeCampaigns = async () => {
     if (entities.length <= 10) return;
     setAnalyzing(true);
@@ -78,12 +102,21 @@ ${sampledRelationships
   })
   .join("\n")}
 
+Recurring indicators per type, computed over all ${entities.length} indicators in the case:
+${recurrenceDigest || "none"}
+
+Shared infrastructure, computed over all ${relationships.length} relationships in the case (most connected first):
+${correlations
+  .slice(0, 50)
+  .map((c) => `- ${c.entity.entity_type}: ${c.entity.value} | ${c.connectionCount} links`)
+  .join("\n") || "none"}
+
 Identify:
 1. Potential threat campaigns (coordinated groups of related threats)
 2. Attack patterns (common techniques or targets)
 3. Infrastructure relationships (shared IPs, domains, etc.)
 
-Use the exact indicator values from the data above in each campaign's indicator list. Return your analysis:`,
+Ground each campaign in the recurring indicators and shared infrastructure blocks, which cover the whole case, and use the exact indicator values from the data above in each campaign's indicator list. Return your analysis:`,
         response_json_schema: {
           type: "object",
           properties: {
