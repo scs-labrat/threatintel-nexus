@@ -11,6 +11,7 @@ import StatsCard from "@/components/dashboard/StatsCard";
 import RecentDocuments from "@/components/dashboard/RecentDocuments";
 import TopEntities from "@/components/dashboard/TopEntities";
 import ThreatTimeline from "@/components/dashboard/ThreatTimeline";
+import ChatPanel from "@/components/dashboard/ChatPanel";
 import { useCase } from "@/lib/CaseContext";
 
 export default function Dashboard() {
@@ -125,6 +126,10 @@ export default function Dashboard() {
             iconBg="bg-green-100"
             isLoading={countsLoading}
           />
+        </div>
+
+        <div className="mb-8">
+          <ChatPanel caseId={caseId} caseName={activeCase?.name} />
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">
