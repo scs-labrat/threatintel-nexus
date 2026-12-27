@@ -28,10 +28,14 @@ import ZipReview from "../components/upload/ZipReview";
 import { listArchiveEntries, extractArchiveEntries } from "@/lib/zipReader";
 import { analyzeContent, saveEntities, extractRelationships, saveRelationships } from "@/lib/intelPipeline";
 import { extractDocumentText } from "@/lib/documentText";
+import { readTextCapped } from "@/lib/readTextCapped";
 import { withRateLimitRetry } from "@/lib/rateLimit";
 import { extractEventDate } from "@/lib/eventDate";
 import { asItems } from "@/lib/query";
 import { useCase } from "@/lib/CaseContext";
+
+// Models reject very long inputs, so analysis reads the first part of a large file
+const MAX_ANALYSIS_CHARS = 60000;
 
 export default function UploadPage() {
   const navigate = useNavigate();
@@ -245,11 +249,13 @@ export default function UploadPage() {
           });
           extractedText = extractResult;
         } else {
-          extractedText = await fetch(file_url).then(r => r.text());
+          extractedText = await readTextCapped(file_url, MAX_ANALYSIS_CHARS);
         }
         
         setProgress(30);
       }
+
+      extractedText = (extractedText || '').slice(0, MAX_ANALYSIS_CHARS);
 
       // Translate if Persian
       let translatedText = null;
