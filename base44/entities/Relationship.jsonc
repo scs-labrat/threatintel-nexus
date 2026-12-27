@@ -2,6 +2,10 @@
   "name": "Relationship",
   "type": "object",
   "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case this relationship belongs to"
+    },
     "source_entity_id": {
       "type": "string",
       "description": "ID of the source entity"

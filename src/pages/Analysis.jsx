@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
-import { asItems } from "@/lib/query";
+import { useCase } from "@/lib/CaseContext";
 
 export default function AnalysisPage() {
   const [correlations, setCorrelations] = useState([]);
@@ -25,11 +25,14 @@ export default function AnalysisPage() {
   const [campaigns, setCampaigns] = useState([]);
   const [analyzing, setAnalyzing] = useState(false);
 
+  const { activeCase } = useCase();
+  const caseId = activeCase?.id || 'none';
+
   const { data: entities, isLoading: entitiesLoading } = useQuery({
-    queryKey: ['analysis-entities'],
+    queryKey: ['analysis-entities', caseId],
     queryFn: async () => {
       const page = await base44.entities.ThreatEntity.filter(
-        {},
+        { case_id: caseId },
         { sort: '-occurrence_count', limit: 300 }
       );
       return page.items || [];
@@ -38,17 +41,25 @@ export default function AnalysisPage() {
   });
 
   const { data: relationships, isLoading: relsLoading } = useQuery({
-    queryKey: ['analysis-relationships'],
+    queryKey: ['analysis-relationships', caseId],
     queryFn: async () => {
-      return asItems(await base44.entities.Relationship.list('-created_date', 500));
+      const page = await base44.entities.Relationship.filter(
+        { case_id: caseId },
+        { sort: '-created_date', limit: 500 }
+      );
+      return page.items || [];
     },
     initialData: [],
   });
 
   const { data: documents } = useQuery({
-    queryKey: ['analysis-documents'],
+    queryKey: ['analysis-documents', caseId],
     queryFn: async () => {
-      return asItems(await base44.entities.Document.list('-created_date', 200));
+      const page = await base44.entities.Document.filter(
+        { case_id: caseId },
+        { sort: '-created_date', limit: 200 }
+      );
+      return page.items || [];
     },
     initialData: [],
   });

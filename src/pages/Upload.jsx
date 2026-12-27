@@ -30,10 +30,13 @@ import { analyzeContent, saveEntities, extractRelationships, saveRelationships }
 import { withRateLimitRetry } from "@/lib/rateLimit";
 import { extractEventDate } from "@/lib/eventDate";
 import { asItems } from "@/lib/query";
+import { useCase } from "@/lib/CaseContext";
 
 export default function UploadPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { activeCase } = useCase();
+  const caseId = activeCase?.id || null;
   const [selectedFile, setSelectedFile] = useState(null);
   const [language, setLanguage] = useState("english");
   const [processing, setProcessing] = useState(false);
@@ -83,7 +86,7 @@ export default function UploadPage() {
       }
 
       const batchPage = await base44.entities.ImportBatch.filter(
-        { archive_name: file.name, status: 'in_progress' },
+        { archive_name: file.name, status: 'in_progress', case_id: caseId },
         { sort: '-created_date', limit: 1 }
       );
       const existingBatch = (batchPage.items || [])[0] || null;
@@ -172,13 +175,18 @@ export default function UploadPage() {
   const processDocument = async () => {
     if (!selectedFile) return;
 
+    if (!caseId) {
+      setError('Create or select a case before importing documents.');
+      return;
+    }
+
     setProcessing(true);
     setProgress(10);
     setError(null);
     setStatus({ stage: 'uploading', message: 'Uploading document...' });
 
     try {
-      const duplicate = await base44.entities.Document.filter({ title: selectedFile.name }, { limit: 1 });
+      const duplicate = await base44.entities.Document.filter({ title: selectedFile.name, case_id: caseId }, { limit: 1 });
       if ((duplicate?.items || []).length > 0) {
         setProcessing(false);
         setStatus(null);
@@ -264,6 +272,7 @@ Provide your analysis in JSON format:`,
       // Create document record
       setStatus({ stage: 'saving', message: 'Saving document...' });
       const docData = {
+        case_id: caseId,
         title: selectedFile.name,
         file_url,
         file_type: fileType,
@@ -328,7 +337,8 @@ Provide your analysis in JSON format:`,
       const savedEntities = await saveEntities(
         entitiesResult.entities || [],
         document.id,
-        selectedFile.name
+        selectedFile.name,
+        caseId
       );
 
       if (savedEntities.length > 0) {
@@ -381,7 +391,7 @@ Return relationships found:`,
         });
 
         if (relationshipsResult.relationships && relationshipsResult.relationships.length > 0) {
-          await saveRelationships(relationshipsResult.relationships, savedEntities, document.id);
+          await saveRelationships(relationshipsResult.relationships, savedEntities, document.id, caseId);
         }
       }
 
@@ -405,7 +415,7 @@ Return relationships found:`,
     const pageSize = 500;
 
     for (let skip = 0; skip < 5000; skip += pageSize) {
-      const items = asItems(await base44.entities.Document.filter({}, 'title', pageSize, skip));
+      const items = asItems(await base44.entities.Document.filter({ case_id: caseId }, 'title', pageSize, skip));
       items.forEach((doc) => titles.add(doc.title));
       if (items.length < pageSize) break;
     }
@@ -415,6 +425,11 @@ Return relationships found:`,
 
   const processArchive = async () => {
     if (!zipArchive) return;
+
+    if (!caseId) {
+      setError('Create or select a case before importing an archive.');
+      return;
+    }
 
     const pending = zipArchive.files.filter((file) => zipSelected.has(file.path));
     if (pending.length === 0) return;
@@ -433,6 +448,7 @@ Return relationships found:`,
 
       if (!activeBatchId) {
         const batch = await base44.entities.ImportBatch.create({
+          case_id: caseId,
           archive_name: zipArchive.name,
           status: 'in_progress',
           total_files: zipArchive.files.length,
@@ -470,6 +486,7 @@ Return relationships found:`,
 
         const document = await withRateLimitRetry(() =>
           base44.entities.Document.create({
+            case_id: caseId,
             title: documentTitle,
             file_type: 'txt',
             original_language: 'english',
@@ -489,7 +506,7 @@ Return relationships found:`,
           })
         );
 
-        const saved = await saveEntities(analysis.entities, document.id, entry.path);
+        const saved = await saveEntities(analysis.entities, document.id, entry.path, caseId);
 
         documentIds.push(document.id);
         allEntities.push(...saved);
@@ -516,7 +533,7 @@ Return relationships found:`,
           uniqueEntities
         );
 
-        await saveRelationships(relationships, uniqueEntities, documentIds[0]);
+        await saveRelationships(relationships, uniqueEntities, documentIds[0], caseId);
       }
 
       const remainingCount = zipArchive.files.filter((file) => !completedPaths.has(file.path)).length;

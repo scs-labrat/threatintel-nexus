@@ -9,11 +9,14 @@ import EntityList from "@/components/entities/EntityList";
 import EntityDetail from "@/components/entities/EntityDetail";
 import SavedSearches from "@/components/entities/SavedSearches";
 import { exportEntitiesCsv, exportEntitiesStix } from "@/lib/exporters";
+import { useCase } from "@/lib/CaseContext";
 
 const EMPTY_FILTERS = { search: "", type: "all", severity: "all", role: "all", verified: "all" };
 const PAGE_SIZE = 25;
 
 export default function EntitiesPage() {
+  const { activeCase } = useCase();
+  const caseId = activeCase?.id || 'none';
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [searchInput, setSearchInput] = useState("");
   const [entities, setEntities] = useState([]);
@@ -31,7 +34,7 @@ export default function EntitiesPage() {
   }, [searchInput]);
 
   const buildQuery = useCallback((current) => {
-    const query = {};
+    const query = { case_id: caseId };
     const term = current.search.trim();
 
     if (current.type !== "all") query.entity_type = current.type;
@@ -50,7 +53,7 @@ export default function EntitiesPage() {
     }
 
     return query;
-  }, []);
+  }, [caseId]);
 
   useEffect(() => {
     let cancelled = false;

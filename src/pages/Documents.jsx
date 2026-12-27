@@ -9,10 +9,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FileText, Search, Upload, Loader2 } from "lucide-react";
 import DocumentCard from "@/components/documents/DocumentCard";
 import DocumentDetailDialog from "@/components/documents/DocumentDetailDialog";
+import { useCase } from "@/lib/CaseContext";
 
 const PAGE_SIZE = 20;
 
 export default function DocumentsPage() {
+  const { activeCase } = useCase();
+  const caseId = activeCase?.id || 'none';
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [documents, setDocuments] = useState([]);
@@ -29,8 +32,9 @@ export default function DocumentsPage() {
   }, [searchInput]);
 
   const buildQuery = () => {
-    if (!search) return {};
+    if (!search) return { case_id: caseId };
     return {
+      case_id: caseId,
       $or: [{ title: { $regex: search } }, { summary: { $regex: search } }]
     };
   };
@@ -62,7 +66,7 @@ export default function DocumentsPage() {
     return () => {
       cancelled = true;
     };
-  }, [search]);
+  }, [search, caseId]);
 
   const loadMore = async () => {
     setLoadingMore(true);

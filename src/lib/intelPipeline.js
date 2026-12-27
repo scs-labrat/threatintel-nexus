@@ -172,7 +172,7 @@ function chunk(items, size) {
   return chunks;
 }
 
-export async function saveEntities(entities, documentId, sourceTitle) {
+export async function saveEntities(entities, documentId, sourceTitle, caseId) {
   if (!entities || entities.length === 0) return [];
 
   const prepared = [];
@@ -186,14 +186,14 @@ export async function saveEntities(entities, documentId, sourceTitle) {
     if (seen.has(key)) return;
 
     seen.add(key);
-    prepared.push(entity);
+    prepared.push({ ...entity, case_id: caseId });
   });
 
   if (prepared.length === 0) return [];
 
   const existingPage = await withRateLimitRetry(() =>
     base44.entities.ThreatEntity.filter(
-      { normalized_value: { $in: prepared.map((e) => e.normalized_value) } },
+      { normalized_value: { $in: prepared.map((e) => e.normalized_value) }, case_id: caseId },
       { limit: 500 }
     )
   );
@@ -243,7 +243,7 @@ export async function saveEntities(entities, documentId, sourceTitle) {
   return saved;
 }
 
-export async function saveRelationships(relationships, savedEntities, documentId) {
+export async function saveRelationships(relationships, savedEntities, documentId, caseId) {
   if (!relationships || relationships.length === 0) return [];
 
   const payload = relationships
@@ -255,6 +255,7 @@ export async function saveRelationships(relationships, savedEntities, documentId
       if (!source || !target || source.id === target.id) return null;
 
       return {
+        case_id: caseId,
         source_entity_id: source.id,
         target_entity_id: target.id,
         relationship_type: normalizeRelationshipType(rel.relationship_type),

@@ -2,6 +2,10 @@
   "name": "ImportBatch",
   "type": "object",
   "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case this archive import belongs to"
+    },
     "archive_name": {
       "type": "string",
       "description": "Name of the uploaded ZIP archive this batch belongs to"

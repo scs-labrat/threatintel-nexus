@@ -16,7 +16,7 @@ import {
   Info
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { asItems } from "@/lib/query";
+import { useCase } from "@/lib/CaseContext";
 import {
   Select,
   SelectContent,
@@ -34,11 +34,14 @@ export default function GraphPage() {
   const [graphData, setGraphData] = useState({ nodes: [], edges: [] });
   const [hoveredNode, setHoveredNode] = useState(null);
 
+  const { activeCase } = useCase();
+  const caseId = activeCase?.id || 'none';
+
   const { data: entities, isLoading: entitiesLoading } = useQuery({
-    queryKey: ['graph-entities'],
+    queryKey: ['graph-entities', caseId],
     queryFn: async () => {
       const page = await base44.entities.ThreatEntity.filter(
-        {},
+        { case_id: caseId },
         { sort: '-occurrence_count', limit: 400 }
       );
       return (page.items || []).filter((entity) => entity.role !== 'legitimate');
@@ -47,9 +50,13 @@ export default function GraphPage() {
   });
 
   const { data: relationships, isLoading: relsLoading } = useQuery({
-    queryKey: ['graph-relationships'],
+    queryKey: ['graph-relationships', caseId],
     queryFn: async () => {
-      return asItems(await base44.entities.Relationship.list('-created_date', 500));
+      const page = await base44.entities.Relationship.filter(
+        { case_id: caseId },
+        { sort: '-created_date', limit: 500 }
+      );
+      return page.items || [];
     },
     initialData: [],
   });

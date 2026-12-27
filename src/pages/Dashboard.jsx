@@ -11,18 +11,21 @@ import StatsCard from "@/components/dashboard/StatsCard";
 import RecentDocuments from "@/components/dashboard/RecentDocuments";
 import TopEntities from "@/components/dashboard/TopEntities";
 import ThreatTimeline from "@/components/dashboard/ThreatTimeline";
-import { asItems } from "@/lib/query";
+import { useCase } from "@/lib/CaseContext";
 
 export default function Dashboard() {
+  const { activeCase } = useCase();
+  const caseId = activeCase?.id || 'none';
+
   const { data: counts, isLoading: countsLoading } = useQuery({
-    queryKey: ['dashboard-counts'],
+    queryKey: ['dashboard-counts', caseId],
     queryFn: async () => {
       const [documents, entities, relationships, critical, verified] = await Promise.all([
-        base44.entities.Document.count({}),
-        base44.entities.ThreatEntity.count({}),
-        base44.entities.Relationship.count({}),
-        base44.entities.ThreatEntity.count({ severity: 'critical' }),
-        base44.entities.Relationship.count({ verified: true })
+        base44.entities.Document.count({ case_id: caseId }),
+        base44.entities.ThreatEntity.count({ case_id: caseId }),
+        base44.entities.Relationship.count({ case_id: caseId }),
+        base44.entities.ThreatEntity.count({ severity: 'critical', case_id: caseId }),
+        base44.entities.Relationship.count({ verified: true, case_id: caseId })
       ]);
       return { documents, entities, relationships, critical, verified };
     },
@@ -30,18 +33,22 @@ export default function Dashboard() {
   });
 
   const { data: documents = [], isLoading: docsLoading } = useQuery({
-    queryKey: ['dashboard-documents'],
+    queryKey: ['dashboard-documents', caseId],
     queryFn: async () => {
-      return asItems(await base44.entities.Document.list('-created_date', 200));
+      const page = await base44.entities.Document.filter(
+        { case_id: caseId },
+        { sort: '-created_date', limit: 200 }
+      );
+      return page.items || [];
     },
     initialData: []
   });
 
   const { data: distribution = [], isLoading: distributionLoading } = useQuery({
-    queryKey: ['entity-distribution'],
+    queryKey: ['entity-distribution', caseId],
     queryFn: async () => {
       const result = await base44.entities.ThreatEntity.aggregate({
-        query: {},
+        query: { case_id: caseId },
         groupBy: 'entity_type'
       });
       return result.rows || [];
@@ -50,10 +57,10 @@ export default function Dashboard() {
   });
 
   const { data: criticalEntities = [], isLoading: criticalLoading } = useQuery({
-    queryKey: ['critical-entities'],
+    queryKey: ['critical-entities', caseId],
     queryFn: async () => {
       const page = await base44.entities.ThreatEntity.filter(
-        { severity: 'critical' },
+        { severity: 'critical', case_id: caseId },
         { sort: '-occurrence_count', limit: 5 }
       );
       return page.items || [];

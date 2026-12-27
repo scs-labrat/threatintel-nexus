@@ -9,8 +9,10 @@ import {
   FileText,
   Shield,
   Activity,
-  Brain
+  Brain,
+  Briefcase
 } from "lucide-react";
+import CaseSwitcher from "@/components/cases/CaseSwitcher";
 import {
   Sidebar,
   SidebarContent,
@@ -30,6 +32,11 @@ const navigationItems = [
     title: "Dashboard",
     url: createPageUrl("Dashboard"),
     icon: LayoutDashboard,
+  },
+  {
+    title: "Cases",
+    url: createPageUrl("Cases"),
+    icon: Briefcase,
   },
   {
     title: "Upload & Process",
@@ -75,6 +82,7 @@ export default function Layout({ children }) {
                 <p className="text-xs text-slate-500">Correlation Engine</p>
               </div>
             </div>
+            <CaseSwitcher />
           </SidebarHeader>
           
           <SidebarContent className="p-3">
