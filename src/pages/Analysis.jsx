@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
+import { asItems } from "@/lib/query";
 
 export default function AnalysisPage() {
   const [correlations, setCorrelations] = useState([]);
@@ -39,8 +40,7 @@ export default function AnalysisPage() {
   const { data: relationships, isLoading: relsLoading } = useQuery({
     queryKey: ['analysis-relationships'],
     queryFn: async () => {
-      const page = await base44.entities.Relationship.list('-created_date', { limit: 500 });
-      return page.items || [];
+      return asItems(await base44.entities.Relationship.list('-created_date', 500));
     },
     initialData: [],
   });
@@ -48,8 +48,7 @@ export default function AnalysisPage() {
   const { data: documents } = useQuery({
     queryKey: ['analysis-documents'],
     queryFn: async () => {
-      const page = await base44.entities.Document.list('-created_date', { limit: 200 });
-      return page.items || [];
+      return asItems(await base44.entities.Document.list('-created_date', 200));
     },
     initialData: [],
   });

@@ -16,6 +16,7 @@ import {
   Info
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { asItems } from "@/lib/query";
 import {
   Select,
   SelectContent,
@@ -48,8 +49,7 @@ export default function GraphPage() {
   const { data: relationships, isLoading: relsLoading } = useQuery({
     queryKey: ['graph-relationships'],
     queryFn: async () => {
-      const page = await base44.entities.Relationship.list('-created_date', { limit: 500 });
-      return page.items || [];
+      return asItems(await base44.entities.Relationship.list('-created_date', 500));
     },
     initialData: [],
   });

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Bookmark, Plus, X } from "lucide-react";
+import { asItems } from "@/lib/query";
 
 export default function SavedSearches({ filters, onApply }) {
   const [searches, setSearches] = useState([]);
@@ -11,8 +12,8 @@ export default function SavedSearches({ filters, onApply }) {
   const [saving, setSaving] = useState(false);
 
   const load = async () => {
-    const page = await base44.entities.SavedSearch.list("-created_date", { limit: 30 });
-    setSearches(page.items || []);
+    const items = await base44.entities.SavedSearch.list("-created_date", 30);
+    setSearches(asItems(items));
   };
 
   useEffect(() => {

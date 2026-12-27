@@ -11,6 +11,7 @@ import StatsCard from "@/components/dashboard/StatsCard";
 import RecentDocuments from "@/components/dashboard/RecentDocuments";
 import TopEntities from "@/components/dashboard/TopEntities";
 import ThreatTimeline from "@/components/dashboard/ThreatTimeline";
+import { asItems } from "@/lib/query";
 
 export default function Dashboard() {
   const { data: counts, isLoading: countsLoading } = useQuery({
@@ -31,8 +32,7 @@ export default function Dashboard() {
   const { data: documents = [], isLoading: docsLoading } = useQuery({
     queryKey: ['dashboard-documents'],
     queryFn: async () => {
-      const page = await base44.entities.Document.list('-created_date', { limit: 200 });
-      return page.items || [];
+      return asItems(await base44.entities.Document.list('-created_date', 200));
     },
     initialData: []
   });

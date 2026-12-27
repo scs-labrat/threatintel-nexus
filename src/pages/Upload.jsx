@@ -29,6 +29,7 @@ import { readZipArchive } from "@/lib/zipReader";
 import { analyzeContent, saveEntities, extractRelationships, saveRelationships } from "@/lib/intelPipeline";
 import { withRateLimitRetry } from "@/lib/rateLimit";
 import { extractEventDate } from "@/lib/eventDate";
+import { asItems } from "@/lib/query";
 
 export default function UploadPage() {
   const navigate = useNavigate();
@@ -401,16 +402,12 @@ Return relationships found:`,
 
   const fetchExistingTitles = async () => {
     const titles = new Set();
-    let cursor = null;
+    const pageSize = 500;
 
-    for (let i = 0; i < 10; i++) {
-      const page = await base44.entities.Document.list(
-        'title',
-        cursor ? { limit: 500, cursor } : { limit: 500 }
-      );
-      (page.items || []).forEach((doc) => titles.add(doc.title));
-      if (!page.has_more) break;
-      cursor = page.next_cursor;
+    for (let skip = 0; skip < 5000; skip += pageSize) {
+      const items = asItems(await base44.entities.Document.filter({}, 'title', pageSize, skip));
+      items.forEach((doc) => titles.add(doc.title));
+      if (items.length < pageSize) break;
     }
 
     return titles;
