@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Archive, FileText, X, Play, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Archive, FileText, X, Play, CheckCircle2 } from "lucide-react";
 
 const RUN_SIZES = [10, 25, 50, 100];
 
@@ -99,16 +99,6 @@ export default function ZipReview({
           ))}
         </div>
 
-        {archive.truncated && (
-          <div className="px-4 py-3 bg-amber-50 border-t border-amber-200 flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-amber-800">
-              This archive holds more files than one scan can read, so only the first {archive.files.length} are
-              listed. Split the repository into smaller archives to cover the rest.
-            </p>
-          </div>
-        )}
-
         <div className="p-4 border-t border-slate-100 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-slate-600">Files per batch</span>
@@ -136,8 +126,8 @@ export default function ZipReview({
           </Button>
 
           <p className="text-xs text-slate-500 text-center">
-            This runs through every selected file and saves progress after each one, so you can stop at any
-            time. Selecting the same ZIP again picks up where you left off.
+            Files are unpacked and analysed a batch at a time and progress is saved after each one, so a large
+            archive needs no splitting: stop at any time and select the same ZIP again to carry on.
           </p>
         </div>
       </CardContent>

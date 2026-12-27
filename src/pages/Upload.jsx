@@ -25,7 +25,7 @@ import FileDropZone from "../components/upload/FileDropZone";
 import FilePreview from "../components/upload/FilePreview";
 import ProcessingStatus from "../components/upload/ProcessingStatus";
 import ZipReview from "../components/upload/ZipReview";
-import { readZipArchive } from "@/lib/zipReader";
+import { listArchiveEntries, extractArchiveEntries } from "@/lib/zipReader";
 import { analyzeContent, saveEntities, extractRelationships, saveRelationships } from "@/lib/intelPipeline";
 import { extractDocumentText } from "@/lib/documentText";
 import { withRateLimitRetry } from "@/lib/rateLimit";
@@ -78,10 +78,8 @@ export default function UploadPage() {
     setStatus({ stage: 'extracting', message: 'Reading archive...' });
 
     try {
-      const archive = await readZipArchive(file, ({ current, total, label }) => {
-        setProgress(Math.round((current / total) * 100));
-        setStatus({ stage: 'extracting', message: `Unpacking ${current} of ${total}: ${label}` });
-      });
+      const archive = await listArchiveEntries(file);
+      setStatus({ stage: 'extracting', message: `Found ${archive.files.length} readable files in the archive` });
 
       if (archive.files.length === 0) {
         throw new Error('No readable source, config, text or document files were found in this archive.');
@@ -499,6 +497,17 @@ Return relationships found:`,
         const allEntities = [];
         const summaries = [];
 
+        setStatus({
+          stage: 'extracting',
+          message: `Unpacking files ${position + 1} to ${Math.min(position + chosen.length, total)} of ${total}...`
+        });
+
+        const textContents = await extractArchiveEntries(
+          selectedFile,
+          chosen.filter((entry) => entry.kind !== 'document').map((entry) => entry.path)
+        );
+        const textByPath = new Map(textContents.map((content) => [content.path, content.text]));
+
         for (const entry of chosen) {
           if (stopRef.current) break;
 
@@ -518,15 +527,23 @@ Return relationships found:`,
           }
 
           try {
-            let text = entry.text;
+            let text = textByPath.get(entry.path);
 
             if (entry.kind === 'document') {
               setStatus({
                 stage: 'extracting',
                 message: `File ${position + 1} of ${total}: extracting text from ${entry.path}`
               });
-              text = await extractDocumentText(entry);
-              if (!text.trim()) throw new Error('No text could be extracted from this document');
+              const [content] = await extractArchiveEntries(selectedFile, [entry.path]);
+              text = content ? await extractDocumentText(content) : '';
+            }
+
+            if (!text || !text.trim()) {
+              completedPaths.add(entry.path);
+              skipped += 1;
+              position += 1;
+              setProgress(Math.round((position / total) * 90));
+              continue;
             }
 
             const analysis = await analyzeContent(text, entry.path);

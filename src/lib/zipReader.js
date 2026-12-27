@@ -34,11 +34,12 @@ const DOC_EXTENSIONS = {
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 };
 
-const MAX_FILES = 1000;
+// Per-file readability caps only: the number of files in an archive is never capped,
+// because files are unpacked a batch at a time as the run reaches them.
 const MAX_FILE_BYTES = 300 * 1024;
-const MAX_TOTAL_BYTES = 30 * 1024 * 1024;
-const MAX_DOCUMENTS = 15;
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+
+const archiveCache = new WeakMap();
 
 function extensionOf(path) {
   const base = path.toLowerCase().split("/").pop() || "";
@@ -79,7 +80,10 @@ async function inflateRaw(raw) {
   return new Uint8Array(buffer);
 }
 
-export async function readZipArchive(file, onProgress) {
+async function readDirectory(file) {
+  const cached = archiveCache.get(file);
+  if (cached) return cached;
+
   if (typeof DecompressionStream === "undefined") {
     throw new Error("This browser can't open ZIP archives. Try a recent Chrome, Edge, Firefox or Safari.");
   }
@@ -127,29 +131,47 @@ export async function readZipArchive(file, onProgress) {
     pointer += 46 + nameLength + extraLength + commentLength;
   }
 
-  const wanted = entries.filter(
-    (entry) =>
-      !entry.name.endsWith("/") &&
-      isWantedPath(entry.name) &&
-      entry.uncompressedSize > 0 &&
-      entry.uncompressedSize <= maxBytesFor(entry.name)
-  );
+  const wanted = entries
+    .filter(
+      (entry) =>
+        !entry.name.endsWith("/") &&
+        isWantedPath(entry.name) &&
+        entry.uncompressedSize > 0 &&
+        entry.uncompressedSize <= maxBytesFor(entry.name)
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
 
-  const textCandidates = wanted.filter((entry) => !isDocumentPath(entry.name));
-  const documentCandidates = wanted.filter((entry) => isDocumentPath(entry.name));
+  const directory = { view, bytes, entries, wanted };
+  archiveCache.set(file, directory);
+  return directory;
+}
 
-  const truncated = textCandidates.length > MAX_FILES || documentCandidates.length > MAX_DOCUMENTS;
-  const chosen = [...textCandidates.slice(0, MAX_FILES), ...documentCandidates.slice(0, MAX_DOCUMENTS)];
+export async function listArchiveEntries(file) {
+  const { entries, wanted } = await readDirectory(file);
 
+  return {
+    files: wanted.map((entry) => ({
+      path: entry.name,
+      size: entry.uncompressedSize,
+      kind: isDocumentPath(entry.name) ? "document" : "text"
+    })),
+    ignored: entries.length - wanted.length
+  };
+}
+
+export async function extractArchiveEntries(file, paths, onProgress) {
+  const { view, bytes, wanted } = await readDirectory(file);
+  const wantedPaths = new Set(paths);
+  const targets = wanted.filter((entry) => wantedPaths.has(entry.name));
+  const decoder = new TextDecoder("utf-8", { fatal: false });
   const files = [];
-  let totalBytes = 0;
 
-  for (let i = 0; i < chosen.length; i++) {
-    const entry = chosen[i];
+  for (let i = 0; i < targets.length; i++) {
+    const entry = targets[i];
 
-    if (onProgress) onProgress({ current: i + 1, total: chosen.length, label: entry.name });
+    if (onProgress) onProgress({ current: i + 1, total: targets.length, label: entry.name });
 
-    if (entry.localOffset + 30 > buffer.byteLength) continue;
+    if (entry.localOffset + 30 > bytes.byteLength) continue;
     if (view.getUint32(entry.localOffset, true) !== 0x04034b50) continue;
 
     const localNameLength = view.getUint16(entry.localOffset + 26, true);
@@ -173,20 +195,11 @@ export async function readZipArchive(file, onProgress) {
       continue;
     }
 
-    if (totalBytes >= MAX_TOTAL_BYTES) continue;
-
     const text = decoder.decode(data);
     if (!text.trim()) continue;
 
-    totalBytes += data.length;
     files.push({ path: entry.name, size, kind: "text", text });
   }
 
-  files.sort((a, b) => a.path.localeCompare(b.path));
-
-  return {
-    files,
-    truncated,
-    ignored: entries.length - files.length
-  };
+  return files;
 }
