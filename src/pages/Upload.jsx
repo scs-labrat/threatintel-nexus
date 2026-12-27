@@ -29,16 +29,13 @@ import { listArchiveEntries, extractArchiveEntries } from "@/lib/zipReader";
 import { analyzeContent, saveEntities, extractRelationships, saveRelationships } from "@/lib/intelPipeline";
 import { extractDocumentText } from "@/lib/documentText";
 import { readTextCapped } from "@/lib/readTextCapped";
-import { buildSqlDigest, scanIndicators } from "@/lib/sqlDigest";
-import { sampleText } from "@/lib/textSample";
+import { prepareAnalysisInput, MAX_ANALYSIS_CHARS } from "@/lib/analysisInput";
 import { withRateLimitRetry } from "@/lib/rateLimit";
 import { extractEventDate } from "@/lib/eventDate";
 import { asItems } from "@/lib/query";
 import { useCase } from "@/lib/CaseContext";
 
-// Models reject very long inputs, so only this much of a file reaches them
-const MAX_ANALYSIS_CHARS = 60000;
-// Text files are read well beyond that, so the analysed portion can be spread across the file
+// Text files are read well beyond the analysed portion, so it can be spread across the file
 const MAX_READ_CHARS = 1000000;
 // SQL scripts are read almost whole so every table and row can be counted
 const MAX_SQL_PARSE_CHARS = 5000000;
@@ -178,7 +175,7 @@ export default function UploadPage() {
 
   const archiveFileType = (entry) => {
     const ext = entry.path.toLowerCase().split('.').pop();
-    if (['pdf', 'docx', 'doc', 'xlsx', 'pptx', 'json', 'sql'].includes(ext)) return ext;
+    if (['pdf', 'docx', 'doc', 'xlsx', 'pptx', 'json', 'sql', 'csv'].includes(ext)) return ext;
     return 'txt';
   };
 
@@ -266,27 +263,16 @@ export default function UploadPage() {
 
       // Database content is analysed through its tables, and long text through windows
       // spread across the whole file, so nothing after the opening is silently dropped.
-      let analysisText = extractedText || '';
-      let scannedEntities = [];
-      let rowCount = csvData ? csvData.length : null;
+      const prepared = prepareAnalysisInput(extractedText, fileType);
+      const analysisText = prepared.analysisText;
+      const scannedEntities = prepared.scannedEntities;
+      const rowCount = csvData ? csvData.length : prepared.rowCount;
 
-      if (fileType === 'sql' || fileType === 'database') {
-        const structure = buildSqlDigest(analysisText);
-
-        if (structure.tables.length > 0) {
-          analysisText = structure.digest;
-          rowCount = structure.rowCount;
-          setStatus({
-            stage: 'extracting',
-            message: `Read ${structure.tables.length} tables with ${structure.rowCount.toLocaleString()} rows.`
-          });
-        }
-
-        scannedEntities = scanIndicators(extractedText);
-      }
-
-      if (analysisText.length > MAX_ANALYSIS_CHARS) {
-        analysisText = sampleText(analysisText, MAX_ANALYSIS_CHARS);
+      if (prepared.tableCount > 0) {
+        setStatus({
+          stage: 'extracting',
+          message: `Read ${prepared.tableCount} tables with ${prepared.rowCount.toLocaleString()} rows.`
+        });
       }
 
       extractedText = (extractedText || '').slice(0, MAX_ANALYSIS_CHARS);
@@ -592,32 +578,60 @@ Return relationships found:`,
               continue;
             }
 
-            const analysis = await analyzeContent(text, entry.path);
+            // The same preparation as a single upload: tables, sampled windows and every
+            // scanned indicator, so an archive file is never analysed more weakly.
+            const fileType = archiveFileType(entry);
+            const prepared = prepareAnalysisInput(text, fileType);
+
+            if (prepared.tableCount > 0) {
+              setStatus({
+                stage: 'extracting',
+                message: `File ${position + 1} of ${total}: ${entry.path} (${prepared.tableCount} tables, ${prepared.rowCount.toLocaleString()} rows)`
+              });
+            }
+
+            let analysisText = prepared.analysisText;
+            let translatedText = null;
+
+            if (language === 'persian') {
+              setStatus({
+                stage: 'translating',
+                message: `File ${position + 1} of ${total}: translating ${entry.path}`
+              });
+              translatedText = await base44.integrations.Core.InvokeLLM({
+                prompt: `Translate the following Persian text to English. Maintain all technical terms and proper nouns accurately:\n\n${analysisText}`
+              });
+              if (translatedText) analysisText = translatedText;
+            }
+
+            const analysis = await analyzeContent(analysisText, entry.path);
+            const found = [...(analysis.entities || []), ...prepared.scannedEntities];
 
             const document = await withRateLimitRetry(() =>
               base44.entities.Document.create({
                 case_id: caseId,
                 title: documentTitle,
-                file_type: archiveFileType(entry),
-                original_language: 'english',
+                file_type: fileType,
+                original_language: language,
                 event_date: extractEventDate(entry.path, text),
                 summary: analysis.summary,
                 key_findings: analysis.keyFindings,
                 threat_level: analysis.threatLevel,
                 extracted_text: text.slice(0, 40000),
+                translated_text: translatedText,
                 processing_status: 'completed',
-                entities_extracted_count: analysis.entities.length,
+                entities_extracted_count: found.length,
                 metadata: {
                   file_size: entry.size,
                   upload_date: new Date().toISOString(),
-                  row_count: null,
+                  row_count: prepared.rowCount,
                   archive: archiveName
                 }
               })
             );
 
             existingTitles.add(documentTitle);
-            const saved = await saveEntities(analysis.entities, document.id, entry.path, caseId);
+            const saved = await saveEntities(found, document.id, entry.path, caseId);
 
             documentIds.push(document.id);
             allEntities.push(...saved);
@@ -727,7 +741,7 @@ Return relationships found:`,
         </div>
 
         {/* Language Selection */}
-        {!processing && !selectedFile && (
+        {!processing && (!selectedFile || isZip) && (
           <Card className="border-none shadow-lg mb-6">
             <CardHeader className="border-b border-slate-100">
               <CardTitle className="flex items-center gap-2 text-lg">

@@ -1,38 +1,11 @@
 import { base44 } from "@/api/base44Client";
 import { withRateLimitRetry } from "@/lib/rateLimit";
+import { MAX_ANALYSIS_CHARS } from "@/lib/analysisInput";
 import {
   calibrateConfidence,
   normalizeEntity,
   normalizeRelationshipType
 } from "@/lib/entityTaxonomy";
-
-const SUMMARY_SCHEMA = {
-  type: "object",
-  properties: {
-    summary: { type: "string" },
-    key_findings: { type: "array", items: { type: "string" } },
-    threat_level: { type: "string" }
-  }
-};
-
-const ENTITY_SCHEMA = {
-  type: "object",
-  properties: {
-    entities: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          entity_type: { type: "string" },
-          value: { type: "string" },
-          confidence_score: { type: "number" },
-          context: { type: "string" },
-          severity: { type: "string" }
-        }
-      }
-    }
-  }
-};
 
 const RELATIONSHIP_SCHEMA = {
   type: "object",
@@ -52,46 +25,6 @@ const RELATIONSHIP_SCHEMA = {
     }
   }
 };
-
-export async function summarizeText(text) {
-  const result = await base44.integrations.Core.InvokeLLM({
-    prompt: `Analyze this cybersecurity content and provide:
-1. A comprehensive summary (2-3 paragraphs)
-2. Key findings (bullet points of the most important information)
-3. Overall threat level assessment (low, medium, high, or critical)
-
-Content:
-${text.slice(0, 6000)}
-
-Provide your analysis in JSON format:`,
-    response_json_schema: SUMMARY_SCHEMA
-  });
-
-  return {
-    summary: result.summary || "",
-    keyFindings: result.key_findings || [],
-    threatLevel: result.threat_level || "medium"
-  };
-}
-
-export async function extractEntities(text) {
-  const result = await base44.integrations.Core.InvokeLLM({
-    prompt: `Analyze the following cybersecurity content and extract all threat-related entities. For each entity identify:
-- Type (ip_address, domain, file_hash, email, threat_actor, malware, vulnerability, tool, technique)
-- The actual value/name
-- Confidence score (0-1)
-- A brief context where it appears
-- Severity if applicable (low, medium, high, critical)
-
-Content:
-${text.slice(0, 6000)}
-
-Return a JSON array of entities. Be thorough and extract all IOCs, threat actors, malware names, vulnerabilities and tools mentioned.`,
-    response_json_schema: ENTITY_SCHEMA
-  });
-
-  return result.entities || [];
-}
 
 export async function extractRelationships(text, entities) {
   if (!entities || entities.length < 2) return [];
@@ -152,7 +85,7 @@ Do all three of the following in one pass:
 4. Extract every threat entity present. Use exactly one of these types for each: ip_address, domain, url, file_hash, file_path, email, credential, threat_actor, malware, vulnerability, tool, technique, data_category. For each give its type, value, a confidence score from 0 to 1, a short context snippet, and a severity of low, medium, high or critical where relevant. Do not invent a type outside that list. If there are none, return an empty list.
 
 File content:
-${text.slice(0, 6000)}
+${String(text || "").slice(0, MAX_ANALYSIS_CHARS)}
 
 Respond in JSON.`,
     response_json_schema: CONTENT_SCHEMA

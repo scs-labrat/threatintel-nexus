@@ -39,6 +39,13 @@ const DOC_EXTENSIONS = {
 const MAX_FILE_BYTES = 300 * 1024;
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 
+// Data files carry the indicators, so they get the room a single upload would get.
+// A dump that is skipped here would never be analysed at all.
+const DATA_EXTENSIONS = new Set([
+  "sql", "csv", "tsv", "log", "json", "jsonc", "json5", "xml", "yara", "rules", "pcap"
+]);
+const MAX_DATA_FILE_BYTES = 4 * 1024 * 1024;
+
 const archiveCache = new WeakMap();
 
 function extensionOf(path) {
@@ -56,7 +63,9 @@ function mimeFor(path) {
 }
 
 function maxBytesFor(path) {
-  return isDocumentPath(path) ? MAX_DOCUMENT_BYTES : MAX_FILE_BYTES;
+  if (isDocumentPath(path)) return MAX_DOCUMENT_BYTES;
+  if (DATA_EXTENSIONS.has(extensionOf(path))) return MAX_DATA_FILE_BYTES;
+  return MAX_FILE_BYTES;
 }
 
 function isWantedPath(path) {
