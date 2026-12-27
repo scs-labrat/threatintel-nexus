@@ -298,7 +298,7 @@ Provide your analysis in JSON format:`,
         key_findings: summaryResult.key_findings || [],
         threat_level: summaryResult.threat_level,
         event_date: extractEventDate(selectedFile.name, extractedText),
-        extracted_text: extractedText,
+        extracted_text: (extractedText || '').slice(0, 40000),
         translated_text: translatedText,
         csv_data: csvData,
         processing_status: 'completed',
@@ -579,13 +579,6 @@ Return relationships found:`,
             if (analysis.summary) summaries.push(analysis.summary);
             analysed += 1;
             completedPaths.add(entry.path);
-
-            await withRateLimitRetry(() =>
-              base44.entities.ImportBatch.update(activeBatchId, {
-                completed_paths: [...completedPaths],
-                last_run_date: new Date().toISOString()
-              })
-            );
           } catch (fileError) {
             console.error(`Could not analyse ${entry.path}`, fileError);
             failed += 1;
@@ -594,6 +587,15 @@ Return relationships found:`,
           position += 1;
           setProgress(Math.round((position / total) * 90));
         }
+
+        // Progress is saved once per batch. Rewriting the whole completed-path list after
+        // every single file is what pushes the app over its entity write traffic limit.
+        await withRateLimitRetry(() =>
+          base44.entities.ImportBatch.update(activeBatchId, {
+            completed_paths: [...completedPaths],
+            last_run_date: new Date().toISOString()
+          })
+        );
 
         const uniqueEntities = [...new Map(allEntities.map((entity) => [entity.id, entity])).values()];
 
