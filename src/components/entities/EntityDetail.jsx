@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { CheckCircle2, ExternalLink, Network } from "lucide-react";
 import { ROLES, typeMeta } from "@/lib/entityTaxonomy";
+import EnrichmentPanel from "@/components/entities/EnrichmentPanel";
 
 export default function EntityDetail({ entity, open, onOpenChange, onChanged }) {
   const [relationships, setRelationships] = useState([]);
@@ -146,6 +147,8 @@ export default function EntityDetail({ entity, open, onOpenChange, onChanged }) 
               <p className="text-sm text-slate-700 bg-slate-50 rounded-lg p-3">{entity.context}</p>
             </div>
           )}
+
+          <EnrichmentPanel entity={entity} onChanged={onChanged} />
 
           <div>
             <p className="text-xs font-semibold text-slate-500 uppercase mb-2">

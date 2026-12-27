@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2 } from "lucide-react";
 import { roleMeta, typeMeta } from "@/lib/entityTaxonomy";
+import { VERDICT_STYLES, worstVerdict } from "@/lib/enrichmentProviders";
 import { documentIdsOf, filterIocs, sortIocs } from "@/lib/reportCompute";
 import { exportEntitiesCsv, exportEntitiesJson, exportEntitiesStix } from "@/lib/exporters";
 import EntityDetail from "@/components/entities/EntityDetail";
@@ -19,19 +20,22 @@ const SEVERITY_STYLES = {
 export default function IocTable({ entities, documents, label }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [selected, setSelected] = useState(null);
+  const [overrides, setOverrides] = useState({});
 
   const filtered = useMemo(() => sortIocs(filterIocs(entities, filters)), [entities, filters]);
   const visible = filtered.slice(0, MAX_ROWS);
 
+  const resolved = useMemo(() => visible.map((entity) => overrides[entity.id] || entity), [visible, overrides]);
+
   const groups = useMemo(() => {
     const map = new Map();
-    visible.forEach((entity) => {
+    resolved.forEach((entity) => {
       const key = entity.entity_type || "unknown";
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(entity);
     });
     return Array.from(map.entries()).sort((a, b) => b[1].length - a[1].length);
-  }, [visible]);
+  }, [resolved]);
 
   const counts = useMemo(() => {
     const map = {};
@@ -47,7 +51,11 @@ export default function IocTable({ entities, documents, label }) {
     if (kind === "stix") exportEntitiesStix(filtered, `${label}-indicators`);
   };
 
-  const onChanged = (entity) => setSelected(entity);
+  const onChanged = (entity) => {
+    if (!entity) return;
+    setOverrides((prev) => ({ ...prev, [entity.id]: entity }));
+    setSelected(entity);
+  };
 
   return (
     <div className="space-y-4">
@@ -69,6 +77,7 @@ export default function IocTable({ entities, documents, label }) {
                 <th className="text-left font-semibold px-3 py-2">Type</th>
                 <th className="text-left font-semibold px-3 py-2">Severity</th>
                 <th className="text-left font-semibold px-3 py-2">Role</th>
+                <th className="text-left font-semibold px-3 py-2">Enrichment</th>
                 <th className="text-right font-semibold px-3 py-2">Sightings</th>
                 <th className="text-right font-semibold px-3 py-2">Docs</th>
                 <th className="text-right font-semibold px-3 py-2">Confidence</th>
@@ -77,7 +86,7 @@ export default function IocTable({ entities, documents, label }) {
             <tbody>
               {groups.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-3 py-8 text-center text-slate-500">
+                  <td colSpan={8} className="px-3 py-8 text-center text-slate-500">
                     No entities match these filters.
                   </td>
                 </tr>
@@ -86,7 +95,7 @@ export default function IocTable({ entities, documents, label }) {
               {groups.map(([type, rows]) => (
                 <React.Fragment key={type}>
                   <tr className="bg-slate-100/70">
-                    <td colSpan={7} className="px-3 py-1.5">
+                    <td colSpan={8} className="px-3 py-1.5">
                       <span className="text-xs font-semibold text-slate-700">{typeMeta(type).label}</span>
                       <span className="ml-2 text-xs text-slate-500">
                         {counts[type]} matching · showing {rows.length}
@@ -96,6 +105,8 @@ export default function IocTable({ entities, documents, label }) {
 
                   {rows.map((entity) => {
                     const type_ = typeMeta(entity.entity_type);
+                    const verdict = worstVerdict(entity.enrichment);
+                    const verdictStyle = verdict ? VERDICT_STYLES[verdict] || VERDICT_STYLES.unknown : null;
                     return (
                       <tr key={entity.id} className="border-t border-slate-100 hover:bg-blue-50/40">
                         <td className="px-3 py-2 max-w-[280px]">
@@ -119,6 +130,13 @@ export default function IocTable({ entities, documents, label }) {
                         </td>
                         <td className="px-3 py-2 text-slate-600 whitespace-nowrap">
                           {roleMeta(entity.role).label}
+                        </td>
+                        <td className="px-3 py-2">
+                          {verdictStyle ? (
+                            <Badge className={verdictStyle.badge}>{verdictStyle.label}</Badge>
+                          ) : (
+                            <span className="text-slate-300">—</span>
+                          )}
                         </td>
                         <td className="px-3 py-2 text-right text-slate-700">{entity.occurrence_count || 1}</td>
                         <td className="px-3 py-2 text-right text-slate-700">{documentIdsOf(entity).length}</td>

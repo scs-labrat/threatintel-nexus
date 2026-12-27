@@ -135,6 +135,15 @@
       "type": "boolean",
       "default": false,
       "description": "Whether this entity has been manually verified by an analyst"
+    },
+    "enrichment": {
+      "type": "object",
+      "description": "Latest external enrichment results, keyed by provider: virustotal, spycloud, osint_industries, leakix"
+    },
+    "enriched_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When external enrichment was last run for this entity"
     }
   },
   "required": [
