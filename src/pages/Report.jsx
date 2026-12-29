@@ -1,10 +1,10 @@
-import React, { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import React, { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ClipboardList, Database, Download, FileText, Loader2, Network, ShieldCheck } from "lucide-react";
+import { ArrowLeftRight, ClipboardList, Database, Download, FileText, Loader2, Network, ShieldCheck } from "lucide-react";
 import StatsCard from "@/components/dashboard/StatsCard";
 import DataQualityPanel from "@/components/report/DataQualityPanel";
 import HighThreatDocs from "@/components/report/HighThreatDocs";
@@ -16,11 +16,14 @@ import { useCase } from "@/lib/CaseContext";
 import { fetchAllPages } from "@/lib/query";
 import { buildReport, sortIocs } from "@/lib/reportCompute";
 import { exportCaseReportMarkdown } from "@/lib/caseReportExport";
+import ExchangeDialog from "@/components/exchange/ExchangeDialog";
 
 export default function Report() {
   const { activeCase } = useCase();
   const caseId = activeCase?.id || "none";
   const caseName = activeCase?.name || "Case";
+  const [exchangeOpen, setExchangeOpen] = useState(false);
+  const queryClient = useQueryClient();
 
   const { data: counts = {}, isLoading: countsLoading } = useQuery({
     queryKey: ["report-counts", caseId],
@@ -86,20 +89,26 @@ export default function Report() {
               {report.totals.entities} entities, {report.totals.relationships} relationships.
             </p>
           </div>
-          <Button
-            className="bg-blue-600 hover:bg-blue-700"
-            disabled={loading || report.totals.entities === 0}
-            onClick={() =>
-              exportCaseReportMarkdown({
-                caseName,
-                report,
-                iocs: sortIocs(entities)
-              })
-            }
-          >
-            <Download className="w-4 h-4 mr-2" />
-            Export report
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" disabled={loading || caseId === "none"} onClick={() => setExchangeOpen(true)}>
+              <ArrowLeftRight className="w-4 h-4 mr-2" />
+              Exchange
+            </Button>
+            <Button
+              className="bg-blue-600 hover:bg-blue-700"
+              disabled={loading || report.totals.entities === 0}
+              onClick={() =>
+                exportCaseReportMarkdown({
+                  caseName,
+                  report,
+                  iocs: sortIocs(entities)
+                })
+              }
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Export report
+            </Button>
+          </div>
         </div>
 
         {caseId === "none" ? (
@@ -210,6 +219,20 @@ export default function Report() {
             </Card>
           </div>
         )}
+
+        <ExchangeDialog
+          open={exchangeOpen}
+          onOpenChange={setExchangeOpen}
+          caseRecord={activeCase}
+          entities={entities}
+          relationships={relationships}
+          documents={documents}
+          onImported={() => {
+            queryClient.invalidateQueries({ queryKey: ["report-entities", caseId] });
+            queryClient.invalidateQueries({ queryKey: ["report-counts", caseId] });
+            queryClient.invalidateQueries({ queryKey: ["report-relationships", caseId] });
+          }}
+        />
       </div>
     </div>
   );

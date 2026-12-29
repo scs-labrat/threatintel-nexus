@@ -3,9 +3,10 @@ import ReactMarkdown from "react-markdown";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Printer, X } from "lucide-react";
+import { FileDown, Printer, X } from "lucide-react";
 import { format } from "date-fns";
 import { productTypeMeta, productTlpMeta, productStatusMeta } from "@/lib/caseMeta";
+import { downloadProductWord } from "@/lib/wordExport";
 
 const TLP_BANNER = {
   clear: "bg-green-600",
@@ -99,6 +100,10 @@ export default function ProductView({ product, caseRecord, open, onOpenChange })
         </div>
 
         <div className="no-print flex justify-end gap-2 pt-4 border-t border-slate-200">
+          <Button variant="outline" onClick={() => downloadProductWord(product, caseRecord)}>
+            <FileDown className="w-4 h-4 mr-2" />
+            Download Word
+          </Button>
           <Button variant="outline" onClick={() => window.print()}>
             <Printer className="w-4 h-4 mr-2" />
             Print / save as PDF
