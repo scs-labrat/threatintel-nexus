@@ -4,6 +4,7 @@ import { Briefcase, Download, Pencil, Trash2, FolderOpen, Loader2, FileText, Dat
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { caseStatusMeta, casePriorityMeta, classificationMeta } from "@/lib/caseMeta";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,7 +18,10 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export default function CaseCard({ caseRecord, stats, isActive, busy, onOpen, onEdit, onExport, onDelete }) {
-  const counts = stats || { documents: 0, entities: 0, relationships: 0 };
+  const counts = stats || { documents: 0, entities: 0, relationships: 0, openTasks: 0 };
+  const status = caseStatusMeta(caseRecord.status);
+  const priority = casePriorityMeta(caseRecord.priority);
+  const classification = classificationMeta(caseRecord.classification);
 
   const stats_ = [
     { label: "Documents", value: counts.documents, icon: FileText },
@@ -42,7 +46,18 @@ export default function CaseCard({ caseRecord, stats, isActive, busy, onOpen, on
             <p className="text-sm text-slate-600 line-clamp-2 mt-1">
               {caseRecord.description || "No description"}
             </p>
-            <p className="text-xs text-slate-400 mt-2">
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              <Badge className={`${status.badge} border-0 text-[10px]`}>{status.label}</Badge>
+              <Badge className={`${priority.badge} border-0 text-[10px]`}>{priority.label}</Badge>
+              <Badge className={`${classification.badge} border-0 text-[10px]`}>
+                {classification.label}
+              </Badge>
+            </div>
+            <p className="text-xs text-slate-500 mt-2">
+              {caseRecord.owner_name || "Unassigned"} · {counts.openTasks || 0} open task
+              {(counts.openTasks || 0) === 1 ? "" : "s"}
+            </p>
+            <p className="text-xs text-slate-400 mt-1">
               Created {format(new Date(caseRecord.created_date), "MMM d, yyyy")}
             </p>
           </div>

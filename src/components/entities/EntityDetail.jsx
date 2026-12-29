@@ -12,9 +12,11 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/select";
-import { CheckCircle2, ExternalLink, Network } from "lucide-react";
+import { ExternalLink, Network } from "lucide-react";
 import { ROLES, typeMeta } from "@/lib/entityTaxonomy";
 import EnrichmentPanel from "@/components/entities/EnrichmentPanel";
+import AssessmentPanel from "@/components/entities/AssessmentPanel";
+import { gradeOf, gradeBadgeClass, isStale } from "@/lib/assessment";
 
 export default function EntityDetail({ entity, open, onOpenChange, onChanged }) {
   const [relationships, setRelationships] = useState([]);
@@ -102,6 +104,16 @@ export default function EntityDetail({ entity, open, onOpenChange, onChanged }) 
               {type.label}
             </Badge>
             {entity.severity && <Badge variant="outline">{entity.severity}</Badge>}
+            {gradeOf(entity) && (
+              <Badge variant="outline" className={`${gradeBadgeClass(entity)} border-0`}>
+                {gradeOf(entity)}
+              </Badge>
+            )}
+            {isStale(entity) && (
+              <Badge variant="outline" className="bg-red-100 text-red-800 border-0">
+                stale
+              </Badge>
+            )}
             <Badge variant="outline">{Math.round((entity.confidence_score || 0) * 100)}% confidence</Badge>
             <Badge variant="outline">{entity.occurrence_count || 1} sightings</Badge>
           </div>
@@ -127,19 +139,9 @@ export default function EntityDetail({ entity, open, onOpenChange, onChanged }) 
               </Select>
             </div>
 
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase mb-1">Analyst review</p>
-              <Button
-                variant={entity.verified ? "default" : "outline"}
-                className="w-full"
-                disabled={saving}
-                onClick={() => update({ verified: !entity.verified })}
-              >
-                <CheckCircle2 className="w-4 h-4 mr-2" />
-                {entity.verified ? "Verified" : "Mark verified"}
-              </Button>
-            </div>
           </div>
+
+          <AssessmentPanel entity={entity} onChanged={onChanged} />
 
           {entity.context && (
             <div>

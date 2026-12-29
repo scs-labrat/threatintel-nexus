@@ -5,6 +5,7 @@ import { AlertTriangle, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { format } from "date-fns";
 import { providersForType, worstVerdict, VERDICT_STYLES } from "@/lib/enrichmentProviders";
 import { typeMeta } from "@/lib/entityTaxonomy";
+import { daysSince } from "@/lib/assessment";
 import EnrichmentProviderRow from "@/components/entities/EnrichmentProviderRow";
 
 export default function EnrichmentPanel({ entity, onChanged }) {
@@ -93,6 +94,7 @@ export default function EnrichmentPanel({ entity, onChanged }) {
       {entity.enriched_date && (
         <p className="text-xs text-slate-400 mt-2">
           Last run {format(new Date(entity.enriched_date), "d MMM yyyy, HH:mm")}
+          {daysSince(entity.enriched_date) >= 30 && " · results are a month old, refresh before relying on them"}
         </p>
       )}
 

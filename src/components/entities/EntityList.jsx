@@ -2,6 +2,7 @@ import React from "react";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, Circle } from "lucide-react";
 import { roleMeta, typeMeta } from "@/lib/entityTaxonomy";
+import { gradeOf, gradeBadgeClass, isStale } from "@/lib/assessment";
 
 const severityBadge = {
   low: "bg-green-100 text-green-800",
@@ -57,6 +58,16 @@ export default function EntityList({ entities, onSelect }) {
                 <Badge variant="outline" className={`${role.badge} border-0 text-xs`}>
                   {role.label}
                 </Badge>
+                {gradeOf(entity) && (
+                  <Badge variant="outline" className={`${gradeBadgeClass(entity)} border-0 text-xs`}>
+                    {gradeOf(entity)}
+                  </Badge>
+                )}
+                {isStale(entity) && (
+                  <Badge variant="outline" className="bg-red-100 text-red-800 border-0 text-xs">
+                    stale
+                  </Badge>
+                )}
                 <span className="text-xs text-slate-500">
                   {entity.occurrence_count || 1}x
                 </span>

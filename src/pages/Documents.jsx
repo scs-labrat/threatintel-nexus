@@ -18,6 +18,7 @@ export default function DocumentsPage() {
   const caseId = activeCase?.id || 'none';
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [fullText, setFullText] = useState(false);
   const [documents, setDocuments] = useState([]);
   const [cursor, setCursor] = useState(null);
   const [hasMore, setHasMore] = useState(false);
@@ -33,10 +34,11 @@ export default function DocumentsPage() {
 
   const buildQuery = () => {
     if (!search) return { case_id: caseId };
-    return {
-      case_id: caseId,
-      $or: [{ title: { $regex: search } }, { summary: { $regex: search } }]
-    };
+
+    const fields = [{ title: { $regex: search } }, { summary: { $regex: search } }];
+    if (fullText) fields.push({ extracted_text: { $regex: search } });
+
+    return { case_id: caseId, $or: fields };
   };
 
   useEffect(() => {
@@ -66,7 +68,7 @@ export default function DocumentsPage() {
     return () => {
       cancelled = true;
     };
-  }, [search, caseId]);
+  }, [search, caseId, fullText]);
 
   const loadMore = async () => {
     setLoadingMore(true);
@@ -101,14 +103,29 @@ export default function DocumentsPage() {
 
         <Card className="border-none shadow-lg mb-6">
           <CardContent className="p-4">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-              <Input
-                placeholder="Search documents by title or summary..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                className="pl-10 h-12"
-              />
+            <div className="flex flex-col sm:flex-row gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                <Input
+                  placeholder={
+                    fullText
+                      ? "Search the full stored text of every document..."
+                      : "Search documents by title or summary..."
+                  }
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  className="pl-10 h-12"
+                />
+              </div>
+              <Button
+                variant={fullText ? "default" : "outline"}
+                onClick={() => setFullText((current) => !current)}
+                className="h-12"
+                title="Search inside the extracted text of every document"
+              >
+                <FileText className="w-4 h-4 mr-2" />
+                {fullText ? "Full text on" : "Full text"}
+              </Button>
             </div>
           </CardContent>
         </Card>

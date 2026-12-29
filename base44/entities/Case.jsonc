@@ -9,6 +9,69 @@
     "description": {
       "type": "string",
       "description": "What this case covers and what it is investigating"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "active",
+        "monitoring",
+        "closed"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "yellow",
+        "gray"
+      ],
+      "default": "active",
+      "description": "Where the investigation currently stands"
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "orange",
+        "red"
+      ],
+      "default": "medium",
+      "description": "Analytic priority of the case"
+    },
+    "classification": {
+      "type": "string",
+      "enum": [
+        "tlp_clear",
+        "tlp_green",
+        "tlp_amber",
+        "tlp_red"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "tlp_amber",
+      "description": "Handling marking carried by every product and export from this case"
+    },
+    "owner_name": {
+      "type": "string",
+      "description": "Analyst who owns this investigation"
+    },
+    "owner_email": {
+      "type": "string",
+      "description": "Email of the case owner"
+    },
+    "narrative": {
+      "type": "string",
+      "description": "Running analytic narrative: what is assessed, on what basis, and what remains open"
     }
   },
   "required": [

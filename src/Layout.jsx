@@ -12,6 +12,8 @@ import {
   Brain,
   Briefcase,
   ClipboardList,
+  Target,
+  BookOpen,
   Moon,
   Sun,
   PanelLeftClose,
@@ -48,6 +50,11 @@ const navigationItems = [
     icon: Briefcase,
   },
   {
+    title: "Case Workspace",
+    url: "/workspace",
+    icon: Target,
+  },
+  {
     title: "Upload & Process",
     url: createPageUrl("Upload"),
     icon: Upload,
@@ -76,6 +83,11 @@ const navigationItems = [
     title: "Case Report",
     url: createPageUrl("Report"),
     icon: ClipboardList,
+  },
+  {
+    title: "Intel Products",
+    url: "/products",
+    icon: BookOpen,
   },
 ];
 

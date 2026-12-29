@@ -136,6 +136,64 @@
       "default": false,
       "description": "Whether this entity has been manually verified by an analyst"
     },
+    "source_reliability": {
+      "type": "string",
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "yellow",
+        "orange",
+        "red"
+      ],
+      "description": "Admiralty source reliability grade: A completely reliable through F cannot be judged"
+    },
+    "information_credibility": {
+      "type": "string",
+      "enum": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "orange",
+        "orange",
+        "red"
+      ],
+      "description": "Admiralty information credibility grade: 1 confirmed through 6 cannot be judged"
+    },
+    "assessment_note": {
+      "type": "string",
+      "description": "Analyst basis for the grade, the role decision and the confidence"
+    },
+    "verified_by": {
+      "type": "string",
+      "description": "Analyst who verified or graded this indicator"
+    },
+    "verified_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the verification or grading was recorded"
+    },
+    "valid_until": {
+      "type": "string",
+      "format": "date",
+      "description": "Date after which this indicator should be treated as stale"
+    },
     "enrichment": {
       "type": "object",
       "description": "Latest external enrichment results, keyed by provider: virustotal, spycloud, osint_industries, leakix"

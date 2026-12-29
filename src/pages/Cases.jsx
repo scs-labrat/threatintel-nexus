@@ -26,12 +26,13 @@ export default function CasesPage() {
     queryFn: async () => {
       const entries = await Promise.all(
         cases.map(async (record) => {
-          const [documents, entities, relationships] = await Promise.all([
+          const [documents, entities, relationships, openTasks] = await Promise.all([
             base44.entities.Document.count({ case_id: record.id }),
             base44.entities.ThreatEntity.count({ case_id: record.id }),
             base44.entities.Relationship.count({ case_id: record.id }),
+            base44.entities.CaseTask.count({ case_id: record.id, status: { $ne: "done" } }),
           ]);
-          return [record.id, { documents, entities, relationships }];
+          return [record.id, { documents, entities, relationships, openTasks }];
         })
       );
       return Object.fromEntries(entries);
@@ -86,6 +87,10 @@ export default function CasesPage() {
       await base44.entities.ThreatEntity.deleteMany({ case_id: caseRecord.id });
       await base44.entities.Relationship.deleteMany({ case_id: caseRecord.id });
       await base44.entities.ImportBatch.deleteMany({ case_id: caseRecord.id });
+      await base44.entities.CaseTask.deleteMany({ case_id: caseRecord.id });
+      await base44.entities.Hypothesis.deleteMany({ case_id: caseRecord.id });
+      await base44.entities.IntelProduct.deleteMany({ case_id: caseRecord.id });
+      await base44.entities.AuditLog.deleteMany({ case_id: caseRecord.id });
       await base44.entities.Case.delete(caseRecord.id);
       await refresh();
       queryClient.invalidateQueries({ queryKey: ["case-stats"] });

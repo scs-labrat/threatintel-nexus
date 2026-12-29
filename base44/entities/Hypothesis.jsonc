@@ -1,0 +1,96 @@
+{
+  "name": "Hypothesis",
+  "type": "object",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case this hypothesis belongs to"
+    },
+    "statement": {
+      "type": "string",
+      "description": "The analytic judgement being tested"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "confirmed",
+        "refuted"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "open",
+      "description": "Whether the hypothesis still stands, is supported, or has been disproven"
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green"
+      ],
+      "default": "low",
+      "description": "Analyst confidence in the hypothesis"
+    },
+    "rationale": {
+      "type": "string",
+      "description": "Why this hypothesis is being tested"
+    },
+    "evidence_note": {
+      "type": "string",
+      "description": "Evidence for and against, and what would settle it"
+    }
+  },
+  "required": [
+    "statement"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

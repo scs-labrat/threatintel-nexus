@@ -1,0 +1,64 @@
+{
+  "name": "AuditLog",
+  "type": "object",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case this change belongs to"
+    },
+    "record_type": {
+      "type": "string",
+      "description": "Kind of record that changed, for example ThreatEntity, CaseTask or IntelProduct"
+    },
+    "record_id": {
+      "type": "string",
+      "description": "Id of the record that changed"
+    },
+    "action": {
+      "type": "string",
+      "description": "Short verb describing the change, for example verified, graded, created or approved"
+    },
+    "detail": {
+      "type": "string",
+      "description": "What changed, in analyst-readable terms"
+    },
+    "actor_name": {
+      "type": "string",
+      "description": "Analyst who made the change"
+    },
+    "actor_email": {
+      "type": "string",
+      "description": "Email of the analyst who made the change"
+    }
+  },
+  "required": [
+    "action"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

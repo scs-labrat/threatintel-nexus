@@ -13,6 +13,8 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import Entities from '@/pages/Entities';
 import Cases from '@/pages/Cases';
 import Report from '@/pages/Report';
+import Workspace from '@/pages/Workspace';
+import Products from '@/pages/Products';
 import { CaseProvider } from '@/lib/CaseContext';
 import { ThemeProvider } from '@/lib/ThemeContext';
 
@@ -61,6 +63,8 @@ const AuthenticatedApp = () => {
           <Route path="/entities" element={<Entities />} />
           <Route path="/cases" element={<Cases />} />
           <Route path="/report" element={<Report />} />
+          <Route path="/workspace" element={<Workspace />} />
+          <Route path="/products" element={<Products />} />
           <Route path="*" element={<PageNotFound />} />
         </Routes>
       </LayoutWrapper>

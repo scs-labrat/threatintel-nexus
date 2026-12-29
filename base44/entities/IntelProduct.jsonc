@@ -1,0 +1,120 @@
+{
+  "name": "IntelProduct",
+  "type": "object",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case this product is written from"
+    },
+    "title": {
+      "type": "string",
+      "description": "Product title"
+    },
+    "product_type": {
+      "type": "string",
+      "enum": [
+        "daily_brief",
+        "actor_profile",
+        "threat_assessment",
+        "incident_report"
+      ],
+      "enumColors": [
+        "blue",
+        "orange",
+        "red",
+        "purple"
+      ],
+      "default": "threat_assessment",
+      "description": "Kind of intelligence product"
+    },
+    "tlp": {
+      "type": "string",
+      "enum": [
+        "clear",
+        "green",
+        "amber",
+        "red"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "amber",
+      "description": "Traffic light protocol handling marking"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "in_review",
+        "approved"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green"
+      ],
+      "default": "draft",
+      "description": "Editorial state of the product"
+    },
+    "body": {
+      "type": "string",
+      "description": "Product body in markdown"
+    },
+    "approved_by": {
+      "type": "string",
+      "description": "Analyst who approved the product for dissemination"
+    },
+    "approved_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the product was approved"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
