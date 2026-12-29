@@ -1,0 +1,144 @@
+{
+  "name": "Watchlist",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "What this watchlist is looking for"
+    },
+    "description": {
+      "type": "string",
+      "description": "Why this watchlist exists and who it protects"
+    },
+    "terms": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Indicator values, domains, actor names or keywords to watch for"
+    },
+    "match_mode": {
+      "type": "string",
+      "enum": [
+        "contains",
+        "exact"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "contains",
+      "description": "Exact matches the whole indicator value, contains matches any part of the value or its context"
+    },
+    "entity_types": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Indicator types to watch; leave empty to watch every type"
+    },
+    "min_severity": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "orange",
+        "red"
+      ],
+      "default": "low",
+      "description": "Only raise an alert at or above this severity"
+    },
+    "case_id": {
+      "type": "string",
+      "description": "Limit this watchlist to one case; leave empty to watch every case"
+    },
+    "active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Paused watchlists keep their definition but raise no alerts"
+    },
+    "alert_mode": {
+      "type": "string",
+      "enum": [
+        "immediate",
+        "digest"
+      ],
+      "enumColors": [
+        "red",
+        "blue"
+      ],
+      "default": "immediate",
+      "description": "Email as soon as an indicator matches, or in the daily digest"
+    },
+    "notify_email": {
+      "type": "string",
+      "description": "Address that receives the alerts; must be an app user"
+    },
+    "last_scan_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the scanner last checked for new indicators"
+    },
+    "last_match_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this watchlist last matched an indicator"
+    },
+    "match_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Total alerts raised by this watchlist"
+    }
+  },
+  "required": [
+    "name",
+    "terms"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

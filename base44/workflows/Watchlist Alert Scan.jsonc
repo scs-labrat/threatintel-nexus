@@ -1,0 +1,47 @@
+{
+  "name": "Watchlist Alert Scan",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "watchlist_alert_scan",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "scan_watchlists": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "watchlistScan",
+            "args": {
+              "mode": "scan"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Scan watchlists",
+            "description": "New indicators since the last scan"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Every 15 minutes, matches each active watchlist against the indicators imported since its last scan, records the alerts and emails the watchlists set to immediate.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/15 * * * *",
+      "one_time_date": null,
+      "timezone": "Australia/Melbourne",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  }
+}

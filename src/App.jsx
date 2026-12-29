@@ -5,7 +5,7 @@ import { queryClientInstance } from '@/lib/query-client'
 import VisualEditAgent from '@/lib/VisualEditAgent'
 import NavigationTracker from '@/lib/NavigationTracker'
 import { pagesConfig } from './pages.config'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, useLocation } from 'react-router-dom';
 import { setupIframeMessaging } from './lib/iframe-messaging';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
@@ -15,6 +15,8 @@ import Cases from '@/pages/Cases';
 import Report from '@/pages/Report';
 import Workspace from '@/pages/Workspace';
 import Products from '@/pages/Products';
+import Watchlists from '@/pages/Watchlists';
+import OAuthConsent from '@/pages/OAuthConsent';
 import { CaseProvider } from '@/lib/CaseContext';
 import { ThemeProvider } from '@/lib/ThemeContext';
 
@@ -30,6 +32,13 @@ const LayoutWrapper = ({ children, currentPageName }) => Layout ?
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin } = useAuth();
+  const location = useLocation();
+
+  // The MCP consent page must stay outside the auth gate: a signed-out user is
+  // sent through login by the page itself, keeping its one-time handle intact.
+  if (location.pathname === '/oauth/consent') {
+    return <OAuthConsent />;
+  }
 
   // Show loading spinner while checking app public settings or auth
   if (isLoadingPublicSettings || isLoadingAuth) {
@@ -65,6 +74,7 @@ const AuthenticatedApp = () => {
           <Route path="/report" element={<Report />} />
           <Route path="/workspace" element={<Workspace />} />
           <Route path="/products" element={<Products />} />
+          <Route path="/watchlists" element={<Watchlists />} />
           <Route path="*" element={<PageNotFound />} />
         </Routes>
       </LayoutWrapper>

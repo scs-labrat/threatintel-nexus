@@ -1,0 +1,125 @@
+{
+  "name": "WatchlistAlert",
+  "type": "object",
+  "properties": {
+    "watchlist_id": {
+      "type": "string",
+      "description": "Watchlist that raised this alert"
+    },
+    "watchlist_name": {
+      "type": "string",
+      "description": "Watchlist name at the time of the match"
+    },
+    "entity_id": {
+      "type": "string",
+      "description": "Indicator record that matched"
+    },
+    "entity_value": {
+      "type": "string",
+      "description": "Indicator value that matched"
+    },
+    "entity_type": {
+      "type": "string",
+      "description": "Type of the matching indicator"
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "orange",
+        "red"
+      ],
+      "description": "Severity of the matching indicator"
+    },
+    "role": {
+      "type": "string",
+      "description": "Analyst role classification of the matching indicator"
+    },
+    "case_id": {
+      "type": "string",
+      "description": "Case the matching indicator belongs to"
+    },
+    "case_name": {
+      "type": "string",
+      "description": "Case name at the time of the match"
+    },
+    "document_id": {
+      "type": "string",
+      "description": "Source document of the matching indicator"
+    },
+    "matched_term": {
+      "type": "string",
+      "description": "The watchlist term that matched"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "new",
+        "acknowledged"
+      ],
+      "enumColors": [
+        "red",
+        "green"
+      ],
+      "default": "new",
+      "description": "Whether an analyst has reviewed this alert"
+    },
+    "notified": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether an email was sent for this alert"
+    }
+  },
+  "required": [
+    "watchlist_id",
+    "entity_value"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

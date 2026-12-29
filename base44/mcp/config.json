@@ -1,0 +1,93 @@
+{
+  "auth": "oauth",
+  "tools": {
+    "functions": [
+      {
+        "name": "ask_case_data",
+        "title": "Ask a case's intelligence",
+        "description": "Answer a question about one investigation using every document, indicator and relationship in that case. Call it for questions such as top targets, recurring indicators, shared infrastructure or campaign activity.",
+        "handler": "askCaseData",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "case_id": {
+              "type": "string",
+              "description": "Id of the case to search, from the case records"
+            },
+            "question": {
+              "type": "string",
+              "description": "The analyst's question in natural language"
+            },
+            "history": {
+              "type": "array",
+              "description": "Optional earlier turns in the conversation, oldest first, at most 6",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "role": { "type": "string", "enum": ["user", "assistant"] },
+                  "content": { "type": "string" }
+                }
+              }
+            }
+          },
+          "required": ["case_id", "question"]
+        },
+        "annotations": {
+          "read_only_hint": true,
+          "destructive_hint": false,
+          "idempotent_hint": true
+        }
+      },
+      {
+        "name": "enrich_indicator",
+        "title": "Enrich indicators",
+        "description": "Look one to six indicators up in VirusTotal, SpyCloud, Leakix and OSINT Industries and store the results on the records. Call it when asked whether an indicator is known, malicious or exposed.",
+        "handler": "enrichEntity",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "description": "A single indicator record id"
+            },
+            "entity_ids": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Up to six indicator record ids; use this or entity_id"
+            }
+          }
+        },
+        "annotations": {
+          "read_only_hint": false,
+          "destructive_hint": false,
+          "idempotent_hint": true
+        }
+      },
+      {
+        "name": "run_watchlist_scan",
+        "title": "Run watchlist scan",
+        "description": "Match the active watchlists against indicators imported since each watchlist last scanned, record alerts and send the alert emails. Call it when asked to check the watchlists now.",
+        "handler": "watchlistScan",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": ["scan"],
+              "description": "Use scan for an on-demand run; scheduled digests are handled by the app itself"
+            },
+            "watchlist_id": {
+              "type": "string",
+              "description": "Optional: scan one watchlist instead of every active one"
+            }
+          }
+        },
+        "annotations": {
+          "read_only_hint": false,
+          "destructive_hint": false,
+          "idempotent_hint": false
+        }
+      }
+    ]
+  }
+}

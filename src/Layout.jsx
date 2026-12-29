@@ -12,6 +12,7 @@ import {
   Brain,
   Briefcase,
   ClipboardList,
+  Bell,
   Target,
   BookOpen,
   Moon,
@@ -88,6 +89,11 @@ const navigationItems = [
     title: "Intel Products",
     url: "/products",
     icon: BookOpen,
+  },
+  {
+    title: "Watchlists",
+    url: "/watchlists",
+    icon: Bell,
   },
 ];
 
