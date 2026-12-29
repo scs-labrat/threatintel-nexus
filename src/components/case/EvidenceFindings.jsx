@@ -18,26 +18,32 @@ export default function EvidenceFindings({ caseId }) {
   const [loading, setLoading] = useState(true);
   const [selectedDoc, setSelectedDoc] = useState(null);
 
+  const load = async () => {
+    setLoading(true);
+    const page = await base44.entities.Document.filter(
+      { case_id: caseId },
+      { sort: "-created_date", limit: 80 }
+    );
+    setDocuments((page.items || []).filter((doc) => (doc.key_findings || []).length > 0));
+    setLoading(false);
+  };
+
   useEffect(() => {
-    let cancelled = false;
-
-    const load = async () => {
-      setLoading(true);
-      const page = await base44.entities.Document.filter(
-        { case_id: caseId },
-        { sort: "-created_date", limit: 80 }
-      );
-      if (cancelled) return;
-      setDocuments((page.items || []).filter((doc) => (doc.key_findings || []).length > 0));
-      setLoading(false);
-    };
-
     load();
-
-    return () => {
-      cancelled = true;
-    };
   }, [caseId]);
+
+  const handleChanged = async () => {
+    if (selectedDoc) {
+      const fresh = await base44.entities.Document.get(selectedDoc.id).catch(() => null);
+      setSelectedDoc(fresh);
+    }
+    await load();
+  };
+
+  const handleDeleted = async () => {
+    setSelectedDoc(null);
+    await load();
+  };
 
   const total = documents.reduce((sum, doc) => sum + (doc.key_findings || []).length, 0);
 
@@ -103,6 +109,8 @@ export default function EvidenceFindings({ caseId }) {
         doc={selectedDoc}
         open={!!selectedDoc}
         onOpenChange={(open) => !open && setSelectedDoc(null)}
+        onChanged={handleChanged}
+        onDeleted={handleDeleted}
       />
     </div>
   );

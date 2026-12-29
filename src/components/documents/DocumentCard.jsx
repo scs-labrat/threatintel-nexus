@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Calendar, CheckCircle, Eye, ExternalLink, FileText } from "lucide-react";
 import { format } from "date-fns";
+import { hasStoredFile, openStoredFile } from "@/lib/documentFile";
 
 const threatLevelColors = {
   low: "bg-blue-100 text-blue-800 border-blue-200",
@@ -72,11 +73,14 @@ export default function DocumentCard({ doc, onView }) {
                   <Eye className="w-3 h-3 mr-1" />
                   View
                 </Button>
-                {doc.file_url && (
-                  <Button variant="outline" size="sm" asChild>
-                    <a href={doc.file_url} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
+                {hasStoredFile(doc) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    title="Open the stored original"
+                    onClick={() => openStoredFile(doc)}
+                  >
+                    <ExternalLink className="w-3 h-3" />
                   </Button>
                 )}
               </div>

@@ -28,7 +28,7 @@ import ZipReview from "../components/upload/ZipReview";
 import { listArchiveEntries, extractArchiveEntries } from "@/lib/zipReader";
 import { analyzeContent, saveEntities, extractRelationships, saveRelationships } from "@/lib/intelPipeline";
 import { extractDocumentText } from "@/lib/documentText";
-import { readTextCapped } from "@/lib/readTextCapped";
+import { uploadDocumentFile, readFileCapped, sha256 } from "@/lib/documentFile";
 import { prepareAnalysisInput, MAX_ANALYSIS_CHARS } from "@/lib/analysisInput";
 import { withRateLimitRetry } from "@/lib/rateLimit";
 import { extractEventDate } from "@/lib/eventDate";
@@ -57,6 +57,7 @@ export default function UploadPage() {
   const [batchDonePaths, setBatchDonePaths] = useState(new Set());
   const [runSize, setRunSize] = useState(25);
   const [runSummary, setRunSummary] = useState(null);
+  const [archiveHash, setArchiveHash] = useState(null);
   const stopRef = useRef(false);
 
   const createDocumentMutation = useMutation({
@@ -77,6 +78,7 @@ export default function UploadPage() {
       setBatchId(null);
       setBatchDonePaths(new Set());
       setRunSummary(null);
+      setArchiveHash(null);
       return;
     }
 
@@ -86,6 +88,8 @@ export default function UploadPage() {
 
     try {
       const archive = await listArchiveEntries(file);
+      const zipHash = await sha256(file).catch(() => null);
+      setArchiveHash(zipHash);
       setStatus({ stage: 'extracting', message: `Found ${archive.files.length} readable files in the archive` });
 
       if (archive.files.length === 0) {
@@ -128,6 +132,7 @@ export default function UploadPage() {
       setBatchId(null);
       setBatchDonePaths(new Set());
       setRunSummary(null);
+      setArchiveHash(null);
     }
 
     setProcessing(false);
@@ -157,6 +162,7 @@ export default function UploadPage() {
     setBatchId(null);
     setBatchDonePaths(new Set());
     setRunSummary(null);
+    setArchiveHash(null);
     setProgress(0);
     setStatus(null);
     setError(null);
@@ -220,10 +226,13 @@ export default function UploadPage() {
         return;
       }
 
-      // Upload file
-      const { file_url } = await base44.integrations.Core.UploadFile({ file: selectedFile });
+      // The original goes to private storage and is hashed as it is imported
+      const [{ file_uri, file_hash }, me] = await Promise.all([
+        uploadDocumentFile(selectedFile),
+        base44.auth.me().catch(() => null)
+      ]);
       setProgress(20);
-      setStatus({ stage: 'uploaded', message: 'Document uploaded successfully' });
+      setStatus({ stage: 'uploaded', message: 'Document stored privately and hashed' });
 
       const fileType = getFileType(selectedFile);
       let extractedText = '';
@@ -232,7 +241,7 @@ export default function UploadPage() {
       // Handle CSV files
       if (fileType === 'csv') {
         setStatus({ stage: 'extracting', message: 'Parsing CSV data...' });
-        const csvText = await fetch(file_url).then(r => r.text());
+        const csvText = await selectedFile.text();
         csvData = parseCSV(csvText);
         
         // Convert CSV to text for entity extraction
@@ -248,12 +257,12 @@ export default function UploadPage() {
               fileType === 'database'
                 ? 'Extract the contents of this database file: table and collection names, columns, and all stored rows, including any usernames, emails, hashes, IPs or other indicators. Return only the extracted text without any additional commentary.'
                 : 'Extract all text from this document. Return only the extracted text without any additional commentary.',
-            file_urls: [file_url]
+            file_urls: [file_uri]
           });
           extractedText = extractResult;
         } else {
-          extractedText = await readTextCapped(
-            file_url,
+          extractedText = await readFileCapped(
+            selectedFile,
             fileType === 'sql' ? MAX_SQL_PARSE_CHARS : MAX_READ_CHARS
           );
         }
@@ -283,7 +292,7 @@ export default function UploadPage() {
         setStatus({ stage: 'translating', message: 'Translating from Persian to English...' });
         translatedText = await base44.integrations.Core.InvokeLLM({
           prompt: `Translate the following Persian text to English. Maintain all technical terms and proper nouns accurately:\n\n${analysisText || 'See attached document'}`,
-          file_urls: analysisText ? undefined : [file_url]
+          file_urls: analysisText ? undefined : [file_uri]
         });
         setProgress(40);
       }
@@ -322,7 +331,10 @@ Provide your analysis in JSON format:`,
       const docData = {
         case_id: caseId,
         title: selectedFile.name,
-        file_url,
+        file_uri,
+        file_hash,
+        uploaded_by_name: me?.full_name || '',
+        uploaded_by_email: me?.email || '',
         file_type: fileType,
         original_language: language,
         summary: summaryResult.summary,
@@ -489,6 +501,7 @@ Return relationships found:`,
 
     const archiveName = zipArchive.name.replace(/\.zip$/i, '');
     const completedPaths = new Set(batchDonePaths);
+    const uploader = await base44.auth.me().catch(() => null);
 
     stopRef.current = false;
     setProcessing(true);
@@ -606,11 +619,15 @@ Return relationships found:`,
 
             const analysis = await analyzeContent(analysisText, entry.path);
             const found = [...(analysis.entities || []), ...prepared.scannedEntities];
+            const contentHash = await sha256(new Blob([text])).catch(() => null);
 
             const document = await withRateLimitRetry(() =>
               base44.entities.Document.create({
                 case_id: caseId,
                 title: documentTitle,
+                file_hash: contentHash,
+                uploaded_by_name: uploader?.full_name || '',
+                uploaded_by_email: uploader?.email || '',
                 file_type: fileType,
                 original_language: language,
                 event_date: extractEventDate(entry.path, text),
@@ -625,7 +642,8 @@ Return relationships found:`,
                   file_size: entry.size,
                   upload_date: new Date().toISOString(),
                   row_count: prepared.rowCount,
-                  archive: archiveName
+                  archive: archiveName,
+                  archive_hash: archiveHash || undefined
                 }
               })
             );

@@ -12,7 +12,23 @@
     },
     "file_url": {
       "type": "string",
-      "description": "URL to the uploaded file"
+      "description": "Legacy public URL, kept only for documents imported before private storage"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "Private storage reference for the original file; signed on demand and never shared directly"
+    },
+    "file_hash": {
+      "type": "string",
+      "description": "SHA-256 of the file as imported, so the source can be proven unchanged"
+    },
+    "uploaded_by_name": {
+      "type": "string",
+      "description": "Analyst who imported this document"
+    },
+    "uploaded_by_email": {
+      "type": "string",
+      "description": "Email of the analyst who imported this document"
     },
     "file_type": {
       "type": "string",
@@ -98,6 +114,11 @@
       ],
       "description": "Overall threat level assessment"
     },
+    "reprocessed_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this document was last re-analysed"
+    },
     "metadata": {
       "type": "object",
       "description": "Additional document metadata",
@@ -116,6 +137,9 @@
           "type": "number"
         },
         "archive": {
+          "type": "string"
+        },
+        "archive_hash": {
           "type": "string"
         }
       }

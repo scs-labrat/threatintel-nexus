@@ -70,6 +70,31 @@ export default function DocumentsPage() {
     };
   }, [search, caseId, fullText]);
 
+  const refresh = async () => {
+    const query = buildQuery();
+    const page = await base44.entities.Document.filter(query, {
+      sort: "-created_date",
+      limit: PAGE_SIZE
+    });
+    setDocuments(page.items || []);
+    setCursor(page.next_cursor || null);
+    setHasMore(!!page.has_more);
+    setTotal(await base44.entities.Document.count(query));
+  };
+
+  const handleChanged = async () => {
+    if (selectedDoc) {
+      const fresh = await base44.entities.Document.get(selectedDoc.id).catch(() => null);
+      setSelectedDoc(fresh);
+    }
+    await refresh();
+  };
+
+  const handleDeleted = async () => {
+    setSelectedDoc(null);
+    await refresh();
+  };
+
   const loadMore = async () => {
     setLoadingMore(true);
     const page = await base44.entities.Document.filter(buildQuery(), {
@@ -185,6 +210,8 @@ export default function DocumentsPage() {
         doc={selectedDoc}
         open={!!selectedDoc}
         onOpenChange={(open) => !open && setSelectedDoc(null)}
+        onChanged={handleChanged}
+        onDeleted={handleDeleted}
       />
     </div>
   );
