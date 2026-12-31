@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BookOpen, CheckCircle2, Eye, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { format } from "date-fns";
+import PageHeader from "@/components/layout/PageHeader";
 import ProductDialog from "@/components/products/ProductDialog";
 import ProductView from "@/components/products/ProductView";
 import {
@@ -134,28 +135,27 @@ export default function ProductsPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
       <div className="max-w-6xl mx-auto">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 mb-2 flex items-center gap-3">
-              <BookOpen className="w-7 h-7 text-blue-600" />
-              Intelligence products
-            </h1>
-            <p className="text-slate-600">
-              Finished assessments written from {activeCase.name}, with handling markings and a
-              recorded approval before anything leaves the team.
-            </p>
-            <Badge variant="outline" className={`${classification.badge} border-0 text-xs mt-2`}>
+        <PageHeader
+          stage="production"
+          title="Intelligence Products"
+          icon={BookOpen}
+          question="Which products are ready to go out, to whom, and under which handling marking?"
+          actions={
+            <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => setDialog({ mode: "create" })}>
+              <Plus className="w-4 h-4 mr-2" />
+              Draft a product
+            </Button>
+          }
+        >
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Badge variant="outline" className={`${classification.badge} border-0 text-xs`}>
               Case handling: {classification.label}
             </Badge>
+            <span className="text-sm text-slate-500">
+              Drafted from {activeCase.name}, with a recorded approval before anything leaves the team.
+            </span>
           </div>
-          <Button
-            className="bg-blue-600 hover:bg-blue-700"
-            onClick={() => setDialog({ mode: "create" })}
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            New product
-          </Button>
-        </div>
+        </PageHeader>
 
         {loading ? (
           <div className="grid md:grid-cols-2 gap-4">

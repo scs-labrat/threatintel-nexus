@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Briefcase, Plus } from "lucide-react";
+import PageHeader from "@/components/layout/PageHeader";
 import CaseCard from "@/components/cases/CaseCard";
 import CaseFormDialog from "@/components/cases/CaseFormDialog";
 
@@ -103,25 +104,23 @@ export default function CasesPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
       <div className="max-w-6xl mx-auto">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 mb-2 flex items-center gap-3">
-              <Briefcase className="w-7 h-7 text-blue-600" />
-              Cases
-            </h1>
-            <p className="text-slate-600">
-              Each case keeps its own documents, indicators and relationships. Everything you see
-              elsewhere in the app belongs to the active case.
-            </p>
-          </div>
-          <Button
-            className="bg-blue-600 hover:bg-blue-700"
-            onClick={() => setDialog({ mode: "create" })}
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            New case
-          </Button>
-        </div>
+        <PageHeader
+          stage="direction"
+          title="Cases"
+          icon={Briefcase}
+          question="Which investigations are open, who owns each, and what is its priority and handling?"
+          actions={
+            <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => setDialog({ mode: "create" })}>
+              <Plus className="w-4 h-4 mr-2" />
+              New case
+            </Button>
+          }
+        >
+          <p className="mt-1 text-sm text-slate-500">
+            Each case keeps its own sources, indicators and relationships. Everything else in the app belongs to the
+            active case.
+          </p>
+        </PageHeader>
 
         {loading ? (
           <div className="grid md:grid-cols-2 gap-4">

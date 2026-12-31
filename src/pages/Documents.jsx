@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileText, Search, Upload, Loader2 } from "lucide-react";
+import PageHeader from "@/components/layout/PageHeader";
 import DocumentCard from "@/components/documents/DocumentCard";
 import DocumentDetailDialog from "@/components/documents/DocumentDetailDialog";
 import { useCase } from "@/lib/CaseContext";
@@ -111,20 +112,24 @@ export default function DocumentsPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 mb-2">Document Library</h1>
-            <p className="text-slate-600">
-              {loading ? "Loading documents..." : `${total} document${total === 1 ? "" : "s"} in the corpus`}
-            </p>
-          </div>
-          <Link to={createPageUrl("Upload")}>
-            <Button className="bg-blue-600 hover:bg-blue-700">
-              <Upload className="w-4 h-4 mr-2" />
-              Upload Document
-            </Button>
-          </Link>
-        </div>
+        <PageHeader
+          stage="collection"
+          title="Collection"
+          icon={FileText}
+          question="What have we collected in this case, and what does each source actually say?"
+          actions={
+            <Link to={createPageUrl("Upload")}>
+              <Button className="bg-blue-600 hover:bg-blue-700">
+                <Upload className="w-4 h-4 mr-2" />
+                Bring in a source
+              </Button>
+            </Link>
+          }
+        >
+          <p className="mt-1 text-sm text-slate-500">
+            {loading ? "Loading collection..." : `${total} source${total === 1 ? "" : "s"} held in this case`}
+          </p>
+        </PageHeader>
 
         <Card className="border-none shadow-lg mb-6">
           <CardContent className="p-4">
@@ -174,7 +179,7 @@ export default function DocumentsPage() {
               <FileText className="w-16 h-16 text-slate-300 mx-auto mb-4" />
               <h3 className="text-xl font-semibold text-slate-900 mb-2">No Documents Found</h3>
               <p className="text-slate-600 mb-6">
-                {search ? "Try a different search term" : "Upload your first threat intelligence document to get started"}
+                {search ? "Try a different search term" : "Bring in your first source to start the collection"}
               </p>
               {!search && (
                 <Link to={createPageUrl("Upload")}>

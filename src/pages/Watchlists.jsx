@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertCircle, Bell, Loader2, Plus, RefreshCw } from "lucide-react";
+import PageHeader from "@/components/layout/PageHeader";
 import WatchlistCard from "@/components/watchlists/WatchlistCard";
 import WatchlistDialog from "@/components/watchlists/WatchlistDialog";
 import AlertFeed from "@/components/watchlists/AlertFeed";
@@ -112,26 +113,29 @@ export default function Watchlists() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
       <div className="max-w-[1400px] mx-auto">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 mb-1">Watchlists</h1>
-            <p className="text-slate-600">
-              Every indicator imported into a case is matched against these lists within 15 minutes.
-              {newAlerts > 0 ? ` ${newAlerts} alert${newAlerts === 1 ? "" : "s"} waiting for review.` : ""}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" onClick={scanNow} disabled={scanning || watchlists.length === 0}>
-              {scanning ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
-              Scan now
-            </Button>
-            <Button className="bg-blue-600 hover:bg-blue-700" onClick={openNew}>
-              <Plus className="w-4 h-4 mr-2" />
-              New watchlist
-            </Button>
-          </div>
-        </div>
+        <PageHeader
+          stage="monitoring"
+          title="Watchlists & Alerts"
+          icon={Bell}
+          question="What must we hear about, and did the alerts prove worth the noise?"
+          actions={
+            <>
+              <Button variant="outline" onClick={scanNow} disabled={scanning || watchlists.length === 0}>
+                {scanning ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
+                Scan now
+              </Button>
+              <Button className="bg-blue-600 hover:bg-blue-700" onClick={openNew}>
+                <Plus className="w-4 h-4 mr-2" />
+                New watchlist
+              </Button>
+            </>
+          }
+        >
+          <p className="mt-1 text-sm text-slate-500">
+            Every indicator imported into a case is matched against these lists within 15 minutes.
+            {newAlerts > 0 ? ` ${newAlerts} alert${newAlerts === 1 ? "" : "s"} waiting for review.` : ""}
+          </p>
+        </PageHeader>
 
         {scanMessage && (
           <p className="mb-4 flex items-start gap-2 text-sm text-slate-700 bg-white border border-slate-200 rounded-lg px-4 py-2.5">

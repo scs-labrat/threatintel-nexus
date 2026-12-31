@@ -21,6 +21,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
+import PageHeader from "@/components/layout/PageHeader";
 import FileDropZone from "../components/upload/FileDropZone";
 import FilePreview from "../components/upload/FilePreview";
 import ProcessingStatus from "../components/upload/ProcessingStatus";
@@ -744,7 +745,7 @@ Return relationships found:`,
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="flex items-center gap-4 mb-8">
+        <div className="mb-4 flex items-center gap-3">
           <Button
             variant="outline"
             size="icon"
@@ -752,11 +753,22 @@ Return relationships found:`,
           >
             <ArrowLeft className="w-4 h-4" />
           </Button>
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900">Upload & Process Document</h1>
-            <p className="text-slate-600 mt-1">Ingest threat intelligence documents for analysis</p>
-          </div>
+          <span className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">
+            Back to case overview
+          </span>
         </div>
+
+        <PageHeader
+          stage="collection"
+          title="Intake"
+          icon={UploadIcon}
+          question="What should we bring into this case, in what language, and in what order?"
+        >
+          <p className="mt-1 text-sm text-slate-500">
+            Documents, images and resumable ZIP archives: extraction, translation, indicators and relationships are
+            recorded against the active case.
+          </p>
+        </PageHeader>
 
         {/* Language Selection */}
         {!processing && (!selectedFile || isZip) && (

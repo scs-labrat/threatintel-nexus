@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeftRight, ClipboardList, Database, Download, FileText, Loader2, Network, ShieldCheck } from "lucide-react";
+import PageHeader from "@/components/layout/PageHeader";
 import StatsCard from "@/components/dashboard/StatsCard";
 import DataQualityPanel from "@/components/report/DataQualityPanel";
 import HighThreatDocs from "@/components/report/HighThreatDocs";
@@ -81,35 +82,39 @@ export default function Report() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
       <div className="max-w-[1400px] mx-auto">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 mb-1">Case Intelligence Report</h1>
-            <p className="text-slate-600">
-              {caseName} · every record in the case, not a sample: {report.totals.documents} documents,{" "}
-              {report.totals.entities} entities, {report.totals.relationships} relationships.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" disabled={loading || caseId === "none"} onClick={() => setExchangeOpen(true)}>
-              <ArrowLeftRight className="w-4 h-4 mr-2" />
-              Exchange
-            </Button>
-            <Button
-              className="bg-blue-600 hover:bg-blue-700"
-              disabled={loading || report.totals.entities === 0}
-              onClick={() =>
-                exportCaseReportMarkdown({
-                  caseName,
-                  report,
-                  iocs: sortIocs(entities)
-                })
-              }
-            >
-              <Download className="w-4 h-4 mr-2" />
-              Export report
-            </Button>
-          </div>
-        </div>
+        <PageHeader
+          stage="production"
+          title="Case Assessment"
+          icon={ClipboardList}
+          question="What is our assessment of this case, and can every line be traced back to a record?"
+          actions={
+            <>
+              <Button variant="outline" disabled={loading || caseId === "none"} onClick={() => setExchangeOpen(true)}>
+                <ArrowLeftRight className="w-4 h-4 mr-2" />
+                STIX / MISP exchange
+              </Button>
+              <Button
+                className="bg-blue-600 hover:bg-blue-700"
+                disabled={loading || report.totals.entities === 0}
+                onClick={() =>
+                  exportCaseReportMarkdown({
+                    caseName,
+                    report,
+                    iocs: sortIocs(entities)
+                  })
+                }
+              >
+                <Download className="w-4 h-4 mr-2" />
+                Export assessment
+              </Button>
+            </>
+          }
+        >
+          <p className="mt-1 text-sm text-slate-500">
+            {caseName} · every record in the case, not a sample: {report.totals.documents} sources,{" "}
+            {report.totals.entities} indicators, {report.totals.relationships} relationships.
+          </p>
+        </PageHeader>
 
         {caseId === "none" ? (
           <Card className="border-none shadow-lg">

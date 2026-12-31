@@ -8,9 +8,9 @@ import { Bot, Send, User, Sparkles, Loader2, Trash2 } from "lucide-react";
 
 const suggestions = [
   "Summarise the most important findings in this case",
-  "Which indicators are the highest risk?",
+  "Which indicators are the highest risk, and how well graded are they?",
   "What malware and tooling are mentioned?",
-  "Which infrastructure is shared across documents?"
+  "Which infrastructure is shared across sources?"
 ];
 
 const storageKey = (caseId) => `threatintel.chat.${caseId}`;
@@ -84,7 +84,7 @@ export default function ChatPanel({ caseId, caseName }) {
             <div className="p-2 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-lg">
               <Bot className="w-4 h-4 text-white" />
             </div>
-            Ask the Data
+            Ask the case
           </CardTitle>
           <div className="flex items-center gap-2">
             <span className="hidden sm:block text-sm text-slate-500">
@@ -106,9 +106,10 @@ export default function ChatPanel({ caseId, caseName }) {
               <div className="p-3 bg-blue-50 rounded-2xl mb-3">
                 <Sparkles className="w-6 h-6 text-blue-600" />
               </div>
-              <p className="font-medium text-slate-900 mb-1">Ask anything about this case</p>
+              <p className="font-medium text-slate-900 mb-1">Put a requirement question to this case</p>
               <p className="text-sm text-slate-500 mb-5 max-w-md">
-                Documents, indicators, actors and their connections are all searchable in plain language.
+                Sources, indicators, actors and their connections all answer in plain language, so a standing
+                requirement can be checked without re-reading the collection.
               </p>
               <div className="flex flex-wrap justify-center gap-2 max-w-2xl">
                 {suggestions.map((suggestion) => (

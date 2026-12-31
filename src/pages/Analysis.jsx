@@ -6,6 +6,7 @@ import { buildCorrelations, buildPatterns } from "@/lib/analysisCompute";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Brain, TrendingUp, Users, Network, Target, Zap, GitBranch, Clock } from "lucide-react";
+import PageHeader from "@/components/layout/PageHeader";
 import CorrelationList from "@/components/analysis/CorrelationList";
 import CampaignList from "@/components/analysis/CampaignList";
 import PatternList from "@/components/analysis/PatternList";
@@ -157,31 +158,31 @@ Ground each campaign in the recurring indicators and shared infrastructure block
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 mb-2">Correlation &amp; Analysis</h1>
-            <p className="text-slate-600">
-              Every correlation, campaign and pattern in this case, computed from the full dataset
-            </p>
-          </div>
-          <Button
-            onClick={analyzeCampaigns}
-            disabled={analyzing || isLoading}
-            className="bg-blue-600 hover:bg-blue-700"
-          >
-            {analyzing ? (
-              <>
-                <Zap className="w-4 h-4 mr-2 animate-pulse" />
-                Analyzing...
-              </>
-            ) : (
-              <>
-                <Brain className="w-4 h-4 mr-2" />
-                Re-analyze
-              </>
-            )}
-          </Button>
-        </div>
+        <PageHeader
+          stage="analysis"
+          title="Correlation & Campaigns"
+          icon={Brain}
+          question="Which campaigns, shared infrastructure and temporal patterns explain this case?"
+          actions={
+            <Button
+              onClick={analyzeCampaigns}
+              disabled={analyzing || isLoading}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              {analyzing ? (
+                <>
+                  <Zap className="w-4 h-4 mr-2 animate-pulse" />
+                  Analyzing...
+                </>
+              ) : (
+                <>
+                  <Brain className="w-4 h-4 mr-2" />
+                  Re-analyze
+                </>
+              )}
+            </Button>
+          }
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <Card className="border-none shadow-lg">

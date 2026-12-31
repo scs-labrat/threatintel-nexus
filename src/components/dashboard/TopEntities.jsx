@@ -16,7 +16,7 @@ export default function TopEntities({ distribution = [], critical = [], isLoadin
         <CardHeader className="border-b border-slate-100">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Database className="w-5 h-5 text-purple-600" />
-            Entity Distribution
+            Indicator mix
           </CardTitle>
         </CardHeader>
         <CardContent className="p-4">
@@ -30,7 +30,7 @@ export default function TopEntities({ distribution = [], critical = [], isLoadin
               ))}
             </div>
           ) : rows.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-4">No entities extracted yet</p>
+            <p className="text-sm text-slate-500 text-center py-4">No indicators extracted yet</p>
           ) : (
             <div className="space-y-3">
               {rows.map((row) => {
@@ -54,7 +54,7 @@ export default function TopEntities({ distribution = [], critical = [], isLoadin
         <CardHeader className="border-b border-slate-100">
           <CardTitle className="flex items-center gap-2 text-lg">
             <AlertTriangle className="w-5 h-5 text-red-600" />
-            Critical Threats
+            Critical indicators
           </CardTitle>
         </CardHeader>
         <CardContent className="p-4">
