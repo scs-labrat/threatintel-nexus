@@ -16,7 +16,9 @@ import {
   Moon,
   Sun,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  Users,
+  UserCheck
 } from "lucide-react";
 import CaseSwitcher from "@/components/cases/CaseSwitcher";
 import { useTheme } from "@/lib/ThemeContext";
@@ -58,6 +60,8 @@ const navGroups = [
     items: [
       { title: "Intake", url: "/upload", icon: Upload },
       { title: "Collection", url: "/documents", icon: FileText },
+      { title: "SOCMINT", url: "/socmint", icon: Users },
+      { title: "HUMINT", url: "/humint", icon: UserCheck },
     ],
   },
   {

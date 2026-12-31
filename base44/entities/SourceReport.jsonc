@@ -1,0 +1,133 @@
+{
+  "name": "SourceReport",
+  "type": "object",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case this reporting was received under"
+    },
+    "source_id": {
+      "type": "string",
+      "description": "Human source who provided the information"
+    },
+    "source_codename": {
+      "type": "string",
+      "description": "Source codename at the time of reporting"
+    },
+    "title": {
+      "type": "string",
+      "description": "Short label for what the source said"
+    },
+    "received_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date the information was received"
+    },
+    "information": {
+      "type": "string",
+      "description": "What the source reported, in their terms, separated from analyst comment"
+    },
+    "information_credibility": {
+      "type": "string",
+      "enum": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "yellow",
+        "red",
+        "gray"
+      ],
+      "default": "6",
+      "description": "Admiralty credibility: 1 confirmed through 6 cannot be judged"
+    },
+    "corroborated": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether independent reporting or collection supports this"
+    },
+    "analyst_note": {
+      "type": "string",
+      "description": "Analyst assessment of the reporting and what it changes"
+    },
+    "linked_entity_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Indicators this reporting relates to"
+    },
+    "linked_document_id": {
+      "type": "string",
+      "description": "Collected document this reporting supports or contradicts"
+    },
+    "tlp": {
+      "type": "string",
+      "enum": [
+        "clear",
+        "green",
+        "amber",
+        "red"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "amber",
+      "description": "Handling marking for this reporting"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

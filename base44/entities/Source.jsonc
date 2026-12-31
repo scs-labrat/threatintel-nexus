@@ -1,0 +1,169 @@
+{
+  "name": "Source",
+  "type": "object",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case this human source is handled under"
+    },
+    "codename": {
+      "type": "string",
+      "description": "Handling codename used instead of the source's real identity"
+    },
+    "source_type": {
+      "type": "string",
+      "enum": [
+        "human_source",
+        "insider",
+        "industry_contact",
+        "victim_witness",
+        "confidential_informant",
+        "partner_organisation",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "yellow",
+        "red",
+        "blue",
+        "gray"
+      ],
+      "default": "human_source",
+      "description": "What kind of source this is"
+    },
+    "reliability": {
+      "type": "string",
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "yellow",
+        "red",
+        "gray"
+      ],
+      "default": "F",
+      "description": "Admiralty source reliability: A completely reliable through F cannot be judged"
+    },
+    "access_level": {
+      "type": "string",
+      "description": "What the source can actually see, for example direct access to actor chat channels"
+    },
+    "motivation": {
+      "type": "string",
+      "description": "Why the source reports, and what they want in return"
+    },
+    "handling_notes": {
+      "type": "string",
+      "description": "Handling constraints: who may contact them, what may be repeated, what must never be shared"
+    },
+    "contact_method": {
+      "type": "string",
+      "description": "How the source is reached, without recording private contact details"
+    },
+    "last_contact_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of the most recent contact"
+    },
+    "next_contact_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date the source is next due for contact"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "dormant",
+        "closed"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "gray"
+      ],
+      "default": "active",
+      "description": "Whether the source is reporting, paused or closed"
+    },
+    "report_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of reports received from this source"
+    },
+    "summary": {
+      "type": "string",
+      "description": "What this source has provided so far and how useful it has been"
+    },
+    "tlp": {
+      "type": "string",
+      "enum": [
+        "clear",
+        "green",
+        "amber",
+        "red"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "amber",
+      "description": "Handling marking for anything derived from this source"
+    }
+  },
+  "required": [
+    "codename"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,291 @@
+{
+  "name": "Persona",
+  "type": "object",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case this persona profile belongs to"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Name the persona presents publicly, or the analyst's label for them"
+    },
+    "handle": {
+      "type": "string",
+      "description": "Primary account handle, without the leading @"
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "x",
+        "telegram",
+        "github",
+        "linkedin",
+        "discord",
+        "reddit",
+        "forum",
+        "blog",
+        "youtube",
+        "instagram",
+        "other"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "gray",
+        "blue",
+        "purple",
+        "red",
+        "purple",
+        "green",
+        "red",
+        "pink",
+        "gray"
+      ],
+      "default": "other",
+      "description": "Platform the account or presence sits on"
+    },
+    "profile_url": {
+      "type": "string",
+      "description": "Public URL of the account or profile page"
+    },
+    "avatar_url": {
+      "type": "string",
+      "description": "Public avatar image URL"
+    },
+    "bio": {
+      "type": "string",
+      "description": "How the persona describes itself, quoted where possible"
+    },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Other handles, display names or spellings observed"
+    },
+    "persona_type": {
+      "type": "string",
+      "enum": [
+        "threat_actor",
+        "affiliate",
+        "recruiter",
+        "broker",
+        "hacktivist",
+        "spokesperson",
+        "infrastructure_operator",
+        "unknown"
+      ],
+      "enumColors": [
+        "red",
+        "purple",
+        "yellow",
+        "yellow",
+        "pink",
+        "blue",
+        "red",
+        "gray"
+      ],
+      "default": "unknown",
+      "description": "Role the persona appears to play"
+    },
+    "attribution": {
+      "type": "string",
+      "description": "Actor, group or campaign this persona is assessed to belong to"
+    },
+    "activity_summary": {
+      "type": "string",
+      "description": "What this persona does, posts, sells or asks for"
+    },
+    "key_observations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Assessed observations, strongest first"
+    },
+    "intelligence_gaps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What remains unknown, and what collection would close it"
+    },
+    "observed_indicators": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Indicator values surfaced in the profile before analyst confirmation"
+    },
+    "evidence": {
+      "type": "array",
+      "description": "Public sources supporting the profile",
+      "items": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "linked_entity_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Indicator records in this case that match the profile"
+    },
+    "confidence_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Analyst confidence in the profile as a whole"
+    },
+    "source_reliability": {
+      "type": "string",
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "yellow",
+        "red",
+        "gray"
+      ],
+      "description": "Admiralty reliability of the best source behind the profile"
+    },
+    "information_credibility": {
+      "type": "string",
+      "enum": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "yellow",
+        "red",
+        "gray"
+      ],
+      "description": "Admiralty credibility of the information itself"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "assessed",
+        "verified",
+        "archived"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "default": "draft",
+      "description": "Where the profile stands in the assessment process"
+    },
+    "first_seen": {
+      "type": "string",
+      "format": "date",
+      "description": "Earliest observed activity for this persona"
+    },
+    "last_seen": {
+      "type": "string",
+      "format": "date",
+      "description": "Most recent observed activity"
+    },
+    "assessed_by": {
+      "type": "string",
+      "description": "Analyst who assessed or verified the profile"
+    },
+    "review_note": {
+      "type": "string",
+      "description": "Analyst basis for the grade, the attribution and the confidence"
+    },
+    "ai_generated": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the first draft was produced by the profiling assistant"
+    },
+    "tlp": {
+      "type": "string",
+      "enum": [
+        "clear",
+        "green",
+        "amber",
+        "red"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "amber",
+      "description": "Handling marking for this profile"
+    }
+  },
+  "required": [
+    "display_name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -16,6 +16,8 @@ import Report from '@/pages/Report';
 import Workspace from '@/pages/Workspace';
 import Products from '@/pages/Products';
 import Watchlists from '@/pages/Watchlists';
+import Socmint from '@/pages/Socmint';
+import Humint from '@/pages/Humint';
 import OAuthConsent from '@/pages/OAuthConsent';
 import { CaseProvider } from '@/lib/CaseContext';
 import { ThemeProvider } from '@/lib/ThemeContext';
@@ -75,6 +77,8 @@ const AuthenticatedApp = () => {
           <Route path="/workspace" element={<Workspace />} />
           <Route path="/products" element={<Products />} />
           <Route path="/watchlists" element={<Watchlists />} />
+          <Route path="/socmint" element={<Socmint />} />
+          <Route path="/humint" element={<Humint />} />
           <Route path="*" element={<PageNotFound />} />
         </Routes>
       </LayoutWrapper>
