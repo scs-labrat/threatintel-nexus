@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { asItems } from "@/lib/query";
 
@@ -17,11 +17,25 @@ export function CaseProvider({ children }) {
   });
   const [loading, setLoading] = useState(true);
 
+  const retried = useRef(false);
+
+  // The case list is context, not a blocking resource: a transient rate limit
+  // here used to surface as an app-wide crash, so it is waited out once instead.
   const refresh = useCallback(async () => {
-    const items = asItems(await base44.entities.Case.list("-created_date", 200));
-    setCases(items);
-    setLoading(false);
-    return items;
+    try {
+      const items = asItems(await base44.entities.Case.list("-created_date", 200));
+      setCases(items);
+      setLoading(false);
+      return items;
+    } catch (error) {
+      if (!retried.current) {
+        retried.current = true;
+        window.setTimeout(() => refresh(), 4000);
+      } else {
+        setLoading(false);
+      }
+      return [];
+    }
   }, []);
 
   useEffect(() => {

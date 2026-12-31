@@ -33,6 +33,7 @@ export default function Dashboard() {
       ]);
       return { documents, entities, relationships, critical, verified };
     },
+    enabled: caseId !== 'none',
     initialData: { documents: 0, entities: 0, relationships: 0, critical: 0, verified: 0 }
   });
 
@@ -45,6 +46,7 @@ export default function Dashboard() {
       );
       return page.items || [];
     },
+    enabled: caseId !== 'none',
     initialData: []
   });
 
@@ -57,6 +59,7 @@ export default function Dashboard() {
       });
       return result.rows || [];
     },
+    enabled: caseId !== 'none',
     initialData: []
   });
 
@@ -69,6 +72,7 @@ export default function Dashboard() {
       );
       return page.items || [];
     },
+    enabled: caseId !== 'none',
     initialData: []
   });
 
