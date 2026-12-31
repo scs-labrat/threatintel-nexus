@@ -19,6 +19,7 @@ import Watchlists from '@/pages/Watchlists';
 import Socmint from '@/pages/Socmint';
 import Humint from '@/pages/Humint';
 import Crypto from '@/pages/Crypto';
+import Correlate from '@/pages/Correlate';
 import OAuthConsent from '@/pages/OAuthConsent';
 import { CaseProvider } from '@/lib/CaseContext';
 import { ThemeProvider } from '@/lib/ThemeContext';
@@ -81,6 +82,7 @@ const AuthenticatedApp = () => {
           <Route path="/socmint" element={<Socmint />} />
           <Route path="/humint" element={<Humint />} />
           <Route path="/crypto" element={<Crypto />} />
+          <Route path="/correlate" element={<Correlate />} />
           <Route path="*" element={<PageNotFound />} />
         </Routes>
       </LayoutWrapper>

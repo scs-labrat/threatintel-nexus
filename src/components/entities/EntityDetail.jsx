@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/select";
-import { ExternalLink, Network } from "lucide-react";
+import { ExternalLink, Link2, Network } from "lucide-react";
 import { ROLES, typeMeta } from "@/lib/entityTaxonomy";
 import EnrichmentPanel from "@/components/entities/EnrichmentPanel";
 import AssessmentPanel from "@/components/entities/AssessmentPanel";
@@ -197,16 +197,22 @@ export default function EntityDetail({ entity, open, onOpenChange, onChanged }) 
             </div>
           </div>
 
-          {entity.source_document_ids?.length > 0 && (
-            <div className="flex gap-2 pt-2 border-t">
+          <div className="flex flex-wrap gap-2 pt-2 border-t">
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/correlate?value=${encodeURIComponent(entity.value)}`}>
+                <Link2 className="w-3.5 h-3.5 mr-1" />
+                Correlate across sources
+              </Link>
+            </Button>
+            {entity.source_document_ids?.length > 0 && (
               <Button variant="outline" size="sm" asChild>
                 <a href={createPageUrl("Graph")}>
                   <ExternalLink className="w-3.5 h-3.5 mr-1" />
                   Open in graph
                 </a>
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

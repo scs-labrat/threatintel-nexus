@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { FileText, Database, Network, Activity, Shield, Upload, CheckCircle2, ClipboardList, Wallet } from "lucide-react";
+import { FileText, Database, Network, Activity, Shield, Upload, CheckCircle2, ClipboardList, Wallet, Link2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
@@ -178,6 +178,12 @@ export default function Dashboard() {
                   <Button variant="outline" className="w-full justify-start">
                     <Network className="w-4 h-4 mr-2" />
                     Open the pivot graph
+                  </Button>
+                </Link>
+                <Link to="/correlate" className="block">
+                  <Button variant="outline" className="w-full justify-start">
+                    <Link2 className="w-4 h-4 mr-2" />
+                    Correlate a subject
                   </Button>
                 </Link>
                 <Link to="/crypto" className="block">

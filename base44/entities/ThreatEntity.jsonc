@@ -4,19 +4,28 @@
   "properties": {
     "case_id": {
       "type": "string",
-      "description": "Case this indicator belongs to"
+      "description": "Case this record belongs to"
     },
     "entity_type": {
       "type": "string",
       "enum": [
+        "person",
+        "organization",
+        "location",
+        "phone",
+        "email",
+        "social_account",
+        "financial_account",
+        "crypto_address",
         "ip_address",
         "domain",
         "url",
-        "crypto_address",
         "file_hash",
         "file_path",
-        "email",
         "credential",
+        "device",
+        "vehicle",
+        "event",
         "threat_actor",
         "malware",
         "vulnerability",
@@ -25,14 +34,23 @@
         "data_category"
       ],
       "enumColors": [
+        "pink",
+        "yellow",
+        "green",
+        "blue",
         "blue",
         "purple",
-        "purple",
+        "green",
         "orange",
-        "gray",
-        "gray",
         "blue",
+        "purple",
+        "purple",
+        "gray",
+        "gray",
         "red",
+        "gray",
+        "gray",
+        "yellow",
         "yellow",
         "red",
         "yellow",
@@ -40,11 +58,18 @@
         "blue",
         "gray"
       ],
-      "description": "Canonical type of cybersecurity entity"
+      "description": "Canonical type of the record: an investigative subject or a technical indicator"
     },
     "value": {
       "type": "string",
       "description": "The actual value or name of the entity"
+    },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Other spellings, handles or names this same subject is recorded under"
     },
     "normalized_value": {
       "type": "string",
@@ -75,21 +100,27 @@
     "role": {
       "type": "string",
       "enum": [
-        "attacker_infrastructure",
+        "subject_of_interest",
+        "associate",
         "victim",
+        "witness",
+        "attacker_infrastructure",
         "tooling",
         "legitimate",
         "unknown"
       ],
       "enumColors": [
-        "red",
+        "pink",
+        "purple",
         "yellow",
+        "blue",
+        "red",
         "blue",
         "gray",
         "gray"
       ],
       "default": "unknown",
-      "description": "Whether this indicator is attacker infrastructure, victim data, tooling, or suppressed as legitimate"
+      "description": "What part this record plays in the investigation: subject, associate, victim, witness, attacker infrastructure, tooling, or suppressed as legitimate"
     },
     "source_document_id": {
       "type": "string",
