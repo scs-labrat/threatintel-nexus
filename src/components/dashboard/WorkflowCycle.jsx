@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { WORKFLOW_STAGES } from "@/lib/workflowStages";
+import { WORKFLOW_STAGES, nextStageAction } from "@/lib/workflowStages";
 
 const emptyCounts = { sources: 0, indicators: 0, relationships: 0, products: 0, alerts: 0, requirements: 0 };
 
@@ -25,6 +25,8 @@ export default function WorkflowCycle({ caseId }) {
     initialData: emptyCounts
   });
 
+  const next = nextStageAction(counts);
+
   return (
     <div className="mb-8">
       <div className="mb-3 flex items-baseline justify-between gap-3">
@@ -33,6 +35,18 @@ export default function WorkflowCycle({ caseId }) {
         </h2>
         <p className="text-xs text-slate-500">Direction, collection, processing, analysis, production, feedback</p>
       </div>
+
+      <Link
+        to={next.path}
+        className="group mb-3 flex items-center justify-between gap-4 rounded-xl border border-blue-200 bg-blue-50 p-4 transition-colors hover:border-blue-300 hover:bg-blue-100"
+      >
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-blue-700">Next step</p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">{next.label}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{next.detail}</p>
+        </div>
+        <ArrowRight className="h-4 w-4 shrink-0 text-blue-700 transition-transform group-hover:translate-x-0.5" />
+      </Link>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {WORKFLOW_STAGES.filter((stage) => stage.id !== "overview").map((stage) => (

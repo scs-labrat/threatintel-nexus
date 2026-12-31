@@ -2,6 +2,7 @@ export const ENTITY_TYPES = [
   { value: "ip_address", label: "IP Address", badge: "bg-blue-100 text-blue-800", dot: "bg-blue-500", hex: "#2563eb" },
   { value: "domain", label: "Domain", badge: "bg-purple-100 text-purple-800", dot: "bg-purple-500", hex: "#9333ea" },
   { value: "url", label: "URL", badge: "bg-indigo-100 text-indigo-800", dot: "bg-indigo-500", hex: "#4f46e5" },
+  { value: "crypto_address", label: "Crypto Address", badge: "bg-orange-100 text-orange-800", dot: "bg-orange-500", hex: "#ea580c" },
   { value: "file_hash", label: "File Hash", badge: "bg-slate-100 text-slate-800", dot: "bg-slate-500", hex: "#475569" },
   { value: "file_path", label: "File Path", badge: "bg-zinc-100 text-zinc-800", dot: "bg-zinc-500", hex: "#52525b" },
   { value: "email", label: "Email", badge: "bg-cyan-100 text-cyan-800", dot: "bg-cyan-500", hex: "#0891b2" },
@@ -43,6 +44,18 @@ const TYPE_ALIASES = {
   "domain/ip": "domain",
   uri: "url",
   link: "url",
+  wallet: "crypto_address",
+  "wallet address": "crypto_address",
+  wallet_address: "crypto_address",
+  "crypto address": "crypto_address",
+  crypto_address: "crypto_address",
+  "cryptocurrency address": "crypto_address",
+  "bitcoin address": "crypto_address",
+  "btc address": "crypto_address",
+  "ethereum address": "crypto_address",
+  "eth address": "crypto_address",
+  "tron address": "crypto_address",
+  "blockchain address": "crypto_address",
   "file hash": "file_hash",
   filehash: "file_hash",
   hash: "file_hash",
@@ -108,6 +121,7 @@ const TYPE_ALIASES = {
 const CONFIDENCE_BASE = {
   file_hash: 0.9,
   vulnerability: 0.85,
+  crypto_address: 0.8,
   ip_address: 0.75,
   domain: 0.75,
   url: 0.7,
@@ -127,6 +141,13 @@ const HASH_PATTERN = /^[a-f0-9]{32,64}$/i;
 const DOMAIN_PATTERN = /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/i;
 const URL_PATTERN = /^https?:\/\//i;
 const CVE_PATTERN = /^cve-\d{4}-\d+$/i;
+// Wallet addresses show up throughout ransomware and extortion reporting, so they
+// are recognised on sight rather than left to the model's choice of type.
+const CRYPTO_PATTERNS = [
+  /^(bc1[a-z0-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/,
+  /^0x[a-f0-9]{40}$/i,
+  /^T[1-9A-HJ-NP-Za-km-z]{33}$/
+];
 
 // Name-like entities are written inconsistently ("Charming Kitten" / "CharmingKitten"),
 // so their dedup key ignores spacing and punctuation. Addresses and hashes keep theirs.
@@ -149,7 +170,9 @@ function guessTypeFromValue(value) {
   if (EMAIL_PATTERN.test(v)) return "email";
   if (URL_PATTERN.test(v)) return "url";
   if (CVE_PATTERN.test(v)) return "vulnerability";
+  // Hashes are checked first so a plain hex digest is never mistaken for a wallet.
   if (HASH_PATTERN.test(v)) return "file_hash";
+  if (CRYPTO_PATTERNS.some((pattern) => pattern.test(v))) return "crypto_address";
   if (DOMAIN_PATTERN.test(v)) return "domain";
   return null;
 }

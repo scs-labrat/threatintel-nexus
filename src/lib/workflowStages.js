@@ -63,3 +63,62 @@ export const STAGE_BY_ID = WORKFLOW_STAGES.reduce((acc, stage) => {
   acc[stage.id] = stage;
   return acc;
 }, {});
+
+// One concrete next step, worked out from what the case already holds. It keeps
+// the cycle from reading as a menu of pages: there is always one thing to do next.
+export function nextStageAction(counts = {}) {
+  const sources = counts.sources || 0;
+  const indicators = counts.indicators || 0;
+  const relationships = counts.relationships || 0;
+  const products = counts.products || 0;
+  const alerts = counts.alerts || 0;
+  const requirements = counts.requirements || 0;
+
+  if (sources === 0) {
+    return {
+      label: "Bring in your first source",
+      detail: "Collection is empty, so nothing can be assessed yet. Upload a report, an archive or a CSV.",
+      path: "/upload"
+    };
+  }
+  if (indicators === 0) {
+    return {
+      label: "Process what you collected",
+      detail: "Sources are in but no indicators exist. Open a document and run the analysis.",
+      path: "/documents"
+    };
+  }
+  if (alerts > 0) {
+    return {
+      label: `Review ${alerts} new alert${alerts === 1 ? "" : "s"}`,
+      detail: "A watchlist matched indicators since the last review.",
+      path: "/watchlists"
+    };
+  }
+  if (requirements === 0) {
+    return {
+      label: "Set the requirement",
+      detail: "No open task says what this case has to answer, which makes the rest hard to prioritise.",
+      path: "/workspace"
+    };
+  }
+  if (relationships === 0) {
+    return {
+      label: "Pivot the indicators",
+      detail: "Indicators are held but nothing connects them yet. Pivot the graph to record the links.",
+      path: "/graph"
+    };
+  }
+  if (products === 0) {
+    return {
+      label: "Write the assessment",
+      detail: "There is enough to say something: turn the case into a product and mark its handling.",
+      path: "/report"
+    };
+  }
+  return {
+    label: "Keep the case current",
+    detail: "Nothing is waiting. Re-check enrichment, grade what is ungraded, or close the case out.",
+    path: "/workspace"
+  };
+}

@@ -1,0 +1,227 @@
+{
+  "name": "CryptoAddress",
+  "type": "object",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case this wallet trace belongs to"
+    },
+    "address": {
+      "type": "string",
+      "description": "Wallet address as traced"
+    },
+    "chain": {
+      "type": "string",
+      "enum": [
+        "btc",
+        "eth",
+        "trx",
+        "other"
+      ],
+      "enumColors": [
+        "yellow",
+        "purple",
+        "red",
+        "gray"
+      ],
+      "default": "btc",
+      "description": "Blockchain the address sits on"
+    },
+    "label": {
+      "type": "string",
+      "description": "Analyst label, for example the ransomware family or victim it is tied to"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "ransom_collection",
+        "affiliate_share",
+        "exchange_deposit",
+        "mixer",
+        "victim_payment",
+        "personal",
+        "unknown"
+      ],
+      "enumColors": [
+        "red",
+        "orange",
+        "blue",
+        "purple",
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "default": "unknown",
+      "description": "What part this wallet plays in the money flow, as assessed by the analyst"
+    },
+    "risk_level": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "orange",
+        "red"
+      ],
+      "default": "medium",
+      "description": "Analyst risk rating for the wallet and anything it funds"
+    },
+    "balance": {
+      "type": "number",
+      "description": "Current balance in the chain's native unit at the last trace"
+    },
+    "received": {
+      "type": "number",
+      "description": "Total value ever received, in the chain's native unit"
+    },
+    "sent": {
+      "type": "number",
+      "description": "Total value ever sent, in the chain's native unit"
+    },
+    "tx_count": {
+      "type": "number",
+      "description": "Transactions recorded for this address at the last trace"
+    },
+    "counterparty_count": {
+      "type": "number",
+      "description": "Distinct addresses seen on the other side of its transactions"
+    },
+    "first_activity": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Earliest activity seen in the scanned window"
+    },
+    "last_activity": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Most recent activity seen in the scanned window"
+    },
+    "counterparties": {
+      "type": "array",
+      "description": "Addresses this wallet transacted with, largest flow first",
+      "items": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          },
+          "tx_count": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "heuristics": {
+      "type": "array",
+      "description": "Deterministic flow patterns worth an analyst's attention, not conclusions",
+      "items": {
+        "type": "object",
+        "properties": {
+          "severity": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "linked_entity_id": {
+      "type": "string",
+      "description": "Indicator record created or matched for this address"
+    },
+    "source_document_id": {
+      "type": "string",
+      "description": "Document the address was first seen in, when it came from collection"
+    },
+    "analyst_note": {
+      "type": "string",
+      "description": "What the analyst concludes about this wallet and on what basis"
+    },
+    "tlp": {
+      "type": "string",
+      "enum": [
+        "clear",
+        "green",
+        "amber",
+        "red"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "amber",
+      "description": "Handling marking for this trace"
+    },
+    "last_traced": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the blockchain was last queried for this address"
+    },
+    "traced_by": {
+      "type": "string",
+      "description": "Analyst who last traced this address"
+    }
+  },
+  "required": [
+    "address",
+    "chain"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

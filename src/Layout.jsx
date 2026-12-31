@@ -18,7 +18,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Users,
-  UserCheck
+  UserCheck,
+  Wallet
 } from "lucide-react";
 import CaseSwitcher from "@/components/cases/CaseSwitcher";
 import { useTheme } from "@/lib/ThemeContext";
@@ -72,6 +73,7 @@ const navGroups = [
     label: "04 · Analysis & Pivoting",
     items: [
       { title: "Pivot Graph", url: "/graph", icon: Network },
+      { title: "Crypto Tracing", url: "/crypto", icon: Wallet },
       { title: "Correlation & Campaigns", url: "/analysis", icon: Brain },
     ],
   },

@@ -82,7 +82,7 @@ Do all three of the following in one pass:
 1. Write a summary of what this file contains and any security-relevant behaviour (2-4 sentences).
 2. List the key findings as short bullet points. If nothing security-relevant exists, say so.
 3. Rate the overall threat level: low, medium, high or critical.
-4. Extract every threat entity present. Use exactly one of these types for each: ip_address, domain, url, file_hash, file_path, email, credential, threat_actor, malware, vulnerability, tool, technique, data_category. For each give its type, value, a confidence score from 0 to 1, a short context snippet, and a severity of low, medium, high or critical where relevant. Do not invent a type outside that list. If there are none, return an empty list.
+4. Extract every threat entity present. Use exactly one of these types for each: ip_address, domain, url, crypto_address, file_hash, file_path, email, credential, threat_actor, malware, vulnerability, tool, technique, data_category. A crypto_address is a Bitcoin, Ethereum or Tron wallet address written out in the file. For each give its type, value, a confidence score from 0 to 1, a short context snippet, and a severity of low, medium, high or critical where relevant. Do not invent a type outside that list. If there are none, return an empty list.
 
 File content:
 ${String(text || "").slice(0, MAX_ANALYSIS_CHARS)}
