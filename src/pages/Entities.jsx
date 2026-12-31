@@ -4,6 +4,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Database, Loader2 } from "lucide-react";
+import PageHeader from "@/components/layout/PageHeader";
+import EnrichmentFreshness from "@/components/entities/EnrichmentFreshness";
 import EntityFilters from "@/components/entities/EntityFilters";
 import EntityList from "@/components/entities/EntityList";
 import EntityDetail from "@/components/entities/EntityDetail";
@@ -126,15 +128,19 @@ export default function EntitiesPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
       <div className="max-w-6xl mx-auto">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-slate-900 mb-2 flex items-center gap-3">
-            <Database className="w-7 h-7 text-purple-600" />
-            Entity Explorer
-          </h1>
-          <p className="text-slate-600">
-            Every indicator in the corpus, merged across documents, sorted by how often it appears.
+        <PageHeader
+          stage="processing"
+          title="Indicators"
+          icon={Database}
+          question="Which indicators do we hold, how well are they graded, and how current is the enrichment behind them?"
+        >
+          <p className="mt-1 text-sm text-slate-500">
+            Every indicator in the case, merged across sources and sorted by how often it appears. Admiralty grade,
+            role and provider enrichment sit on each record.
           </p>
-        </div>
+        </PageHeader>
+
+        <EnrichmentFreshness caseId={caseId} />
 
         <Card className="border-none shadow-lg mb-6">
           <CardContent className="p-5 space-y-4">

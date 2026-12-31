@@ -31,7 +31,7 @@ export default function RecentDocuments({ documents, isLoading }) {
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2 text-lg">
             <FileText className="w-5 h-5 text-blue-600" />
-            Recent Documents
+            Latest collected sources
           </CardTitle>
           <Link to={createPageUrl("Documents")}>
             <Button variant="ghost" size="sm">
@@ -56,7 +56,7 @@ export default function RecentDocuments({ documents, isLoading }) {
         ) : recentDocs.length === 0 ? (
           <div className="p-8 text-center text-slate-500">
             <FileText className="w-12 h-12 mx-auto mb-3 text-slate-300" />
-            <p>No documents uploaded yet</p>
+            <p>No sources collected yet</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -97,7 +97,7 @@ export default function RecentDocuments({ documents, isLoading }) {
                         
                         {doc.entities_extracted_count > 0 && (
                           <span className="text-xs text-slate-500">
-                            • {doc.entities_extracted_count} entities
+                            • {doc.entities_extracted_count} indicators
                           </span>
                         )}
                       </div>

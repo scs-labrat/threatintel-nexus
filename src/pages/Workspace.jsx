@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Briefcase, BookOpen, ClipboardList, Pencil, Target, History, User } from "lucide-react";
 import { format } from "date-fns";
 import CaseFormDialog from "@/components/cases/CaseFormDialog";
+import PageHeader from "@/components/layout/PageHeader";
 import NarrativeEditor from "@/components/case/NarrativeEditor";
 import TaskList from "@/components/case/TaskList";
 import HypothesisList from "@/components/case/HypothesisList";
@@ -73,6 +74,12 @@ export default function WorkspacePage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
       <div className="max-w-5xl mx-auto space-y-6">
+        <PageHeader
+          stage="direction"
+          title="Case Workspace"
+          question="What are we trying to answer, what have we concluded, and what remains open?"
+        />
+
         <Card className="border-none shadow-lg">
           <CardContent className="p-6">
             <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
@@ -131,7 +138,7 @@ export default function WorkspacePage() {
           <CardHeader className="border-b border-slate-100">
             <CardTitle className="text-lg flex items-center gap-2">
               <Target className="w-5 h-5 text-indigo-600" />
-              Analytic narrative
+              Direction &amp; analytic narrative
             </CardTitle>
           </CardHeader>
           <CardContent className="p-6">
@@ -143,8 +150,8 @@ export default function WorkspacePage() {
           <CardContent className="p-6">
             <Tabs defaultValue="tasks">
               <TabsList>
-                <TabsTrigger value="tasks">Tasks</TabsTrigger>
-                <TabsTrigger value="hypotheses">Hypotheses</TabsTrigger>
+                <TabsTrigger value="tasks">Leads &amp; tasks</TabsTrigger>
+                <TabsTrigger value="hypotheses">Hunting hypotheses</TabsTrigger>
                 <TabsTrigger value="evidence">Evidence</TabsTrigger>
                 <TabsTrigger value="activity">
                   <History className="w-3.5 h-3.5 mr-1.5" />

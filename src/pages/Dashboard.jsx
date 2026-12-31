@@ -7,9 +7,12 @@ import { FileText, Database, Network, Activity, Shield, Upload, CheckCircle2, Cl
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
+import PageHeader from "@/components/layout/PageHeader";
+import WorkflowCycle from "@/components/dashboard/WorkflowCycle";
 import StatsCard from "@/components/dashboard/StatsCard";
 import RecentDocuments from "@/components/dashboard/RecentDocuments";
 import TopEntities from "@/components/dashboard/TopEntities";
+import CaseHypotheses from "@/components/dashboard/CaseHypotheses";
 import ThreatTimeline from "@/components/dashboard/ThreatTimeline";
 import ChatPanel from "@/components/dashboard/ChatPanel";
 import { useCase } from "@/lib/CaseContext";
@@ -76,31 +79,33 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 mb-2">Threat Intelligence Dashboard</h1>
-            <p className="text-slate-600">Comprehensive overview of your cyber threat landscape</p>
-          </div>
-          <Link to={createPageUrl("Upload")}>
-            <Button className="bg-blue-600 hover:bg-blue-700 shadow-lg">
-              <Upload className="w-4 h-4 mr-2" />
-              Upload Document
-            </Button>
-          </Link>
-        </div>
+        <PageHeader
+          stage="overview"
+          title="Case Overview"
+          icon={Shield}
+          question="What does this case hold, what is the standing assessment, and where is the risk concentrated?"
+          actions={
+            <Link to={createPageUrl("Upload")}>
+              <Button className="bg-blue-600 hover:bg-blue-700 shadow-lg">
+                <Upload className="w-4 h-4 mr-2" />
+                Bring in a source
+              </Button>
+            </Link>
+          }
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <StatsCard
-            title="Total Documents"
+            title="Sources collected"
             value={counts.documents}
-            subtitle="processed sources"
+            subtitle="processed documents"
             icon={FileText}
             iconColor="text-blue-600"
             iconBg="bg-blue-100"
             isLoading={countsLoading}
           />
           <StatsCard
-            title="Threat Entities"
+            title="Indicators held"
             value={counts.entities}
             subtitle={`${counts.critical} critical`}
             icon={Database}
@@ -109,7 +114,7 @@ export default function Dashboard() {
             isLoading={countsLoading}
           />
           <StatsCard
-            title="Relationships"
+            title="Relationships mapped"
             value={counts.relationships}
             subtitle={`${counts.verified} verified`}
             icon={Network}
@@ -118,15 +123,17 @@ export default function Dashboard() {
             isLoading={countsLoading}
           />
           <StatsCard
-            title="Graph Density"
+            title="Pivot density"
             value={density}
-            subtitle="connections per entity"
+            subtitle="links per indicator"
             icon={Activity}
             iconColor="text-green-600"
             iconBg="bg-green-100"
             isLoading={countsLoading}
           />
         </div>
+
+        <WorkflowCycle caseId={caseId} />
 
         <div className="mb-8">
           <ChatPanel caseId={caseId} caseName={activeCase?.name} />
@@ -139,6 +146,8 @@ export default function Dashboard() {
           </div>
 
           <div className="space-y-6">
+            {caseId !== "none" && <CaseHypotheses caseId={caseId} />}
+
             <TopEntities
               distribution={distribution}
               critical={criticalEntities}
@@ -156,31 +165,31 @@ export default function Dashboard() {
                 <Link to={createPageUrl("Upload")} className="block">
                   <Button variant="outline" className="w-full justify-start">
                     <Upload className="w-4 h-4 mr-2" />
-                    Upload New Document
+                    Bring in a source
                   </Button>
                 </Link>
                 <Link to={createPageUrl("Entities")} className="block">
                   <Button variant="outline" className="w-full justify-start">
                     <Database className="w-4 h-4 mr-2" />
-                    Browse Entities
+                    Review indicators
                   </Button>
                 </Link>
                 <Link to={createPageUrl("Graph")} className="block">
                   <Button variant="outline" className="w-full justify-start">
                     <Network className="w-4 h-4 mr-2" />
-                    View Intelligence Graph
+                    Open the pivot graph
                   </Button>
                 </Link>
                 <Link to={createPageUrl("Analysis")} className="block">
                   <Button variant="outline" className="w-full justify-start">
                     <CheckCircle2 className="w-4 h-4 mr-2" />
-                    Correlation Analysis
+                    Correlation &amp; campaigns
                   </Button>
                 </Link>
                 <Link to={createPageUrl("Report")} className="block">
                   <Button variant="outline" className="w-full justify-start">
                     <ClipboardList className="w-4 h-4 mr-2" />
-                    Case Report
+                    Build the case assessment
                   </Button>
                 </Link>
               </CardContent>

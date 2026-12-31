@@ -1,6 +1,5 @@
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
-import { createPageUrl } from "@/utils";
 import {
   LayoutDashboard,
   Upload,
@@ -8,13 +7,12 @@ import {
   Database,
   FileText,
   Shield,
-  Activity,
-  Brain,
   Briefcase,
   ClipboardList,
   Bell,
   Target,
   BookOpen,
+  Brain,
   Moon,
   Sun,
   PanelLeftClose,
@@ -22,6 +20,8 @@ import {
 } from "lucide-react";
 import CaseSwitcher from "@/components/cases/CaseSwitcher";
 import { useTheme } from "@/lib/ThemeContext";
+import { useCase } from "@/lib/CaseContext";
+import { classificationMeta } from "@/lib/caseMeta";
 import { Button } from "@/components/ui/button";
 import {
   Sidebar,
@@ -39,61 +39,48 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-const navigationItems = [
+// The sidebar follows the analyst cycle rather than the data model: each group
+// is a stage of the investigation, and every page sits in the stage it serves.
+const navGroups = [
   {
-    title: "Dashboard",
-    url: createPageUrl("Dashboard"),
-    icon: LayoutDashboard,
+    label: "Situation",
+    items: [{ title: "Case Overview", url: "/", icon: LayoutDashboard }],
   },
   {
-    title: "Cases",
-    url: createPageUrl("Cases"),
-    icon: Briefcase,
+    label: "01 · Direction & Requirements",
+    items: [
+      { title: "Case Workspace", url: "/workspace", icon: Target },
+      { title: "Cases", url: "/cases", icon: Briefcase },
+    ],
   },
   {
-    title: "Case Workspace",
-    url: "/workspace",
-    icon: Target,
+    label: "02 · Collection & Intake",
+    items: [
+      { title: "Intake", url: "/upload", icon: Upload },
+      { title: "Collection", url: "/documents", icon: FileText },
+    ],
   },
   {
-    title: "Upload & Process",
-    url: createPageUrl("Upload"),
-    icon: Upload,
+    label: "03 · Processing & Enrichment",
+    items: [{ title: "Indicators", url: "/entities", icon: Database }],
   },
   {
-    title: "Documents",
-    url: createPageUrl("Documents"),
-    icon: FileText,
+    label: "04 · Analysis & Pivoting",
+    items: [
+      { title: "Pivot Graph", url: "/graph", icon: Network },
+      { title: "Correlation & Campaigns", url: "/analysis", icon: Brain },
+    ],
   },
   {
-    title: "Entities",
-    url: createPageUrl("Entities"),
-    icon: Database,
+    label: "05 · Production & Dissemination",
+    items: [
+      { title: "Case Assessment", url: "/report", icon: ClipboardList },
+      { title: "Intelligence Products", url: "/products", icon: BookOpen },
+    ],
   },
   {
-    title: "Intelligence Graph",
-    url: createPageUrl("Graph"),
-    icon: Network,
-  },
-  {
-    title: "Correlation Analysis",
-    url: createPageUrl("Analysis"),
-    icon: Brain,
-  },
-  {
-    title: "Case Report",
-    url: createPageUrl("Report"),
-    icon: ClipboardList,
-  },
-  {
-    title: "Intel Products",
-    url: "/products",
-    icon: BookOpen,
-  },
-  {
-    title: "Watchlists",
-    url: "/watchlists",
-    icon: Bell,
+    label: "06 · Monitoring & Feedback",
+    items: [{ title: "Watchlists & Alerts", url: "/watchlists", icon: Bell }],
   },
 ];
 
@@ -126,6 +113,28 @@ function SidebarTools() {
   );
 }
 
+function HandlingCard() {
+  const { activeCase } = useCase();
+  if (!activeCase) return null;
+
+  const classification = classificationMeta(activeCase.classification);
+
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+      <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Handling</p>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <span className="truncate text-sm font-medium text-slate-800">{activeCase.name}</span>
+        <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${classification.badge}`}>
+          {classification.label}
+        </span>
+      </div>
+      <p className="mt-2 text-[11px] leading-snug text-slate-500">
+        Every export, product and exchange from this case carries this marking.
+      </p>
+    </div>
+  );
+}
+
 export default function Layout({ children }) {
   const location = useLocation();
 
@@ -140,7 +149,7 @@ export default function Layout({ children }) {
               </div>
               <div className="group-data-[collapsible=icon]:hidden">
                 <h2 className="font-bold text-lg text-slate-900 leading-tight">ThreatIntel</h2>
-                <p className="text-xs text-slate-500">Correlation Engine</p>
+                <p className="text-xs text-slate-500">Nexus · OSINT &amp; hunt</p>
               </div>
             </div>
             <div className="group-data-[collapsible=icon]:hidden">
@@ -149,53 +158,42 @@ export default function Layout({ children }) {
           </SidebarHeader>
 
           <SidebarContent className="p-2 group-data-[collapsible=icon]:p-1">
-            <SidebarGroup>
-              <SidebarGroupLabel className="text-xs font-semibold text-slate-500 uppercase tracking-wider px-2 py-2">
-                Navigation
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {navigationItems.map((item) => {
-                    const isActive = location.pathname === item.url;
-                    return (
-                      <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton
-                          asChild
-                          tooltip={item.title}
-                          className={`hover:bg-blue-50 hover:text-blue-700 transition-all duration-200 rounded-lg mb-1 ${
-                            isActive ? 'bg-blue-50 text-blue-700 font-medium shadow-sm' : ''
-                          }`}
-                        >
-                          <Link to={item.url} className="flex items-center gap-3 px-3 py-2.5">
-                            <item.icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                            <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
+            {navGroups.map((group, groupIndex) => (
+              <SidebarGroup key={group.label} className={groupIndex > 0 ? "mt-4" : ""}>
+                <SidebarGroupLabel className="px-2 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  {group.label}
+                </SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {group.items.map((item) => {
+                      const isActive = location.pathname === item.url;
+                      return (
+                        <SidebarMenuItem key={item.title}>
+                          <SidebarMenuButton
+                            asChild
+                            tooltip={item.title}
+                            className={`mb-1 rounded-lg transition-all duration-200 hover:bg-blue-50 hover:text-blue-700 ${
+                              isActive ? "bg-blue-50 font-medium text-blue-700 shadow-sm" : ""
+                            }`}
+                          >
+                            <Link to={item.url} className="flex items-center gap-3 px-3 py-2.5">
+                              <item.icon
+                                className={`w-4 h-4 shrink-0 ${isActive ? "text-blue-600" : "text-slate-400"}`}
+                              />
+                              <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+                            </Link>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      );
+                    })}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            ))}
 
-            <SidebarGroup className="mt-6 group-data-[collapsible=icon]:hidden">
-              <SidebarGroupLabel className="text-xs font-semibold text-slate-500 uppercase tracking-wider px-3 py-2">
-                System Status
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <div className="px-3 py-2 space-y-3">
-                  <div className="flex items-center gap-2 text-sm">
-                    <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
-                    <span className="text-slate-600">All Systems Operational</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm">
-                    <Activity className="w-4 h-4 text-slate-400" />
-                    <span className="text-slate-600">Processing Queue:</span>
-                    <span className="ml-auto font-semibold text-slate-900">0</span>
-                  </div>
-                </div>
-              </SidebarGroupContent>
-            </SidebarGroup>
+            <div className="mt-6 px-1 group-data-[collapsible=icon]:hidden">
+              <HandlingCard />
+            </div>
           </SidebarContent>
 
           <SidebarFooter className="p-0">
@@ -207,13 +205,11 @@ export default function Layout({ children }) {
           <header className="bg-white border-b border-slate-200 px-6 py-4 lg:hidden">
             <div className="flex items-center gap-4">
               <SidebarTrigger className="hover:bg-slate-100 p-2 rounded-lg transition-colors duration-200" />
-              <h1 className="text-xl font-bold text-slate-900">ThreatIntel</h1>
+              <h1 className="text-xl font-bold text-slate-900">ThreatIntel Nexus</h1>
             </div>
           </header>
 
-          <div className="flex-1 overflow-auto">
-            {children}
-          </div>
+          <div className="flex-1 overflow-auto">{children}</div>
         </main>
       </div>
     </SidebarProvider>

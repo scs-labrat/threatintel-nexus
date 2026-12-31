@@ -8,6 +8,7 @@ import { Crosshair, Loader2, Network, Search, ZoomIn, ZoomOut } from "lucide-rea
 import { useCase } from "@/lib/CaseContext";
 import { fetchAllPages } from "@/lib/query";
 import { buildGraphIndex, neighborsOf, rankCandidates } from "@/lib/graphCompute";
+import PageHeader from "@/components/layout/PageHeader";
 import EntitySearchBox from "@/components/graph/EntitySearchBox";
 import GraphPresets from "@/components/graph/GraphPresets";
 import FocusSummary from "@/components/graph/FocusSummary";
@@ -120,13 +121,17 @@ export default function GraphPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
       <div className="max-w-[1500px] mx-auto">
-        <div className="mb-6">
-          <h1 className="text-3xl font-bold text-slate-900 mb-1">Intelligence Graph</h1>
-          <p className="text-slate-600">
-            Search an indicator, then follow its recorded relationships: each link keeps its evidence sentence and
-            source document so you can verify it and pivot.
+        <PageHeader
+          stage="analysis"
+          title="Pivot Graph"
+          icon={Network}
+          question="What is this indicator connected to, and what evidence supports each link?"
+        >
+          <p className="mt-1 text-sm text-slate-500">
+            Search an indicator, then follow its recorded relationships. Each link keeps its evidence sentence and
+            source document, so every pivot is reproducible.
           </p>
-        </div>
+        </PageHeader>
 
         <div className="grid lg:grid-cols-[300px_1fr] gap-6 items-start">
           <div className="space-y-4">
