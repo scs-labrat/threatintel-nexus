@@ -15,6 +15,7 @@ import {
 import { ExternalLink, Link2, Network } from "lucide-react";
 import { ROLES, typeMeta } from "@/lib/entityTaxonomy";
 import EnrichmentPanel from "@/components/entities/EnrichmentPanel";
+import AliasEditor from "@/components/entities/AliasEditor";
 import AssessmentPanel from "@/components/entities/AssessmentPanel";
 import { gradeOf, gradeBadgeClass, isStale } from "@/lib/assessment";
 
@@ -140,6 +141,8 @@ export default function EntityDetail({ entity, open, onOpenChange, onChanged }) 
             </div>
 
           </div>
+
+          <AliasEditor entity={entity} onChanged={onChanged} />
 
           <AssessmentPanel entity={entity} onChanged={onChanged} />
 
